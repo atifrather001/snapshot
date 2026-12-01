@@ -25,7 +25,11 @@ async function grabDisplay(display) {
     },
     fetchWindowIcons: false,
   });
-  const match = sources.find((s) => String(s.display_id) === String(display.id)) || sources[0];
+  // Windows can leave display_id empty; fall back to the display's position in the list.
+  const index = screen.getAllDisplays().findIndex((d) => d.id === display.id);
+  const match = sources.find((s) => s.display_id && String(s.display_id) === String(display.id))
+    || (index >= 0 && sources.length === screen.getAllDisplays().length ? sources[index] : null)
+    || sources[0];
   if (!match || match.thumbnail.isEmpty()) return null;
   return match.thumbnail;
 }
@@ -268,8 +272,8 @@ const DEFAULT_SHORTCUTS = {
 };
 // Keys we refuse or warn about. Values are shown to the user.
 const RESERVED_SHORTCUTS = {
-  "Control+Shift+C": "Snagit (All-in-One capture on Mac)",
-  "PrintScreen": "Snagit / Windows screenshot key",
+  "Control+Shift+C": "Snagit's capture shortcut",
+  "PrintScreen": "Snagit (Windows capture key)",
   "Command+Shift+3": "macOS screenshot of the screen",
   "Command+Shift+4": "macOS screenshot of a selection",
   "Command+Shift+5": "macOS Screenshot app",
@@ -280,6 +284,8 @@ const RESERVED_SHORTCUTS = {
   "Command+X": "Cut", "Command+Z": "Undo", "Command+A": "Select all", "Command+S": "Save", "Command+H": "Hide app",
   "Control+C": "Copy", "Control+V": "Paste", "Control+X": "Cut", "Control+Z": "Undo", "Control+A": "Select all",
   "Control+S": "Save", "Alt+F4": "Close window", "Alt+Tab": "Window switcher",
+  "Super+Shift+S": "Windows Snipping Tool", "Super+PrintScreen": "Windows screenshot to file",
+  "Alt+PrintScreen": "Windows screenshot of the active window", "Control+PrintScreen": "Snagit / screenshot tools",
 };
 let shortcuts = { ...DEFAULT_SHORTCUTS };
 let shortcutStatus = {}; // action -> "ok" | "taken" | "off"
@@ -290,7 +296,7 @@ const shortcutsFile = () => path.join(app.getPath("userData"), "shortcuts.json")
 function normAccel(a) {
   if (!a) return "";
   const parts = a.split("+").map((k) => (k === "CommandOrControl" || k === "CmdOrCtrl" ? (isMac ? "Command" : "Control") : k === "Cmd" ? "Command" : k === "Ctrl" ? "Control" : k === "Option" ? "Alt" : k));
-  const order = ["Command", "Control", "Alt", "Shift"];
+  const order = ["Command", "Super", "Control", "Alt", "Shift"];
   const mods = order.filter((m) => parts.includes(m));
   const keys = parts.filter((k) => !order.includes(k));
   return [...mods, ...keys].join("+");
@@ -664,14 +670,10 @@ ipcMain.handle("app:platform", () => ({
 const os = require("node:os");
 
 function getLibraryDir() {
-  const home = os.homedir();
-  if (process.platform === "darwin") {
-    return path.join(home, "Pictures", "Snapshot");
-  }
-  if (process.platform === "win32") {
-    return path.join(home, "Pictures", "Snapshot");
-  }
-  return path.join(home, "Pictures", "Snapshot");
+  // The system's Pictures folder: ~/Pictures on macOS, and on Windows the
+  // user's Pictures library, which follows OneDrive if Pictures is backed up there.
+  try { return path.join(app.getPath("pictures"), "Snapshot"); } catch { /* fall through */ }
+  return path.join(os.homedir(), "Pictures", "Snapshot");
 }
 
 async function ensureLibraryDir() {

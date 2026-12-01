@@ -115,7 +115,7 @@ export default function Home({ platform, onCapture, onOpenEditor, onOpenLibrary,
               <div className="search">
                 <Icon.search size={15} />
                 <input placeholder="Search captures, text, tags" aria-label="Search captures" />
-                <kbd>⌘K</kbd>
+                <kbd>{platform === "darwin" ? "⌘K" : "Ctrl K"}</kbd>
               </div>
               <button className="icon-btn" title="Keyboard shortcuts"><Icon.keyboard size={17} /></button>
             </div>

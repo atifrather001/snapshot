@@ -491,7 +491,7 @@ export default function CanvasStage(props: Props) {
               </button>
               <button onClick={() => { void deleteSelection(); }} title="Clear the area (Delete)">Delete</button>
               <button onClick={() => { void liftSelection(true); }} title="Make a movable copy of the area">Duplicate</button>
-              <button onClick={() => { void copySelection(); }} title="Copy the area to the clipboard (⌘C)">Copy</button>
+              <button onClick={() => { void copySelection(); }} title={`Copy the area to the clipboard (${window.snapshot?.platform === "win32" ? "Ctrl+C" : "⌘C"})`}>Copy</button>
               <span className="marquee-hint">Drag inside to move</span>
             </div>
           )}

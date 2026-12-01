@@ -294,8 +294,8 @@ export default function EditorScreen({ doc, platform, onExit, onNewCapture, onTo
         </button>
 
         <div className="tb-group">
-          <button className="tb" disabled={!state.past.length} onClick={() => dispatch({ type: "undo" })} title="Undo (⌘Z)"><Icon.undo size={18} /></button>
-          <button className="tb" disabled={!state.future.length} onClick={() => dispatch({ type: "redo" })} title="Redo (⇧⌘Z)"><Icon.redo size={18} /></button>
+          <button className="tb" disabled={!state.past.length} onClick={() => dispatch({ type: "undo" })} title={`Undo (${mod}Z)`}><Icon.undo size={18} /></button>
+          <button className="tb" disabled={!state.future.length} onClick={() => dispatch({ type: "redo" })} title={platform === "darwin" ? "Redo (⇧⌘Z)" : "Redo (Ctrl+Shift+Z)"}><Icon.redo size={18} /></button>
         </div>
 
         <div className="tb-divider" />
@@ -309,8 +309,8 @@ export default function EditorScreen({ doc, platform, onExit, onNewCapture, onTo
 
         <div className="tb-spacer" />
 
-        <button className="tb" onClick={() => { void copy(); }} disabled={busy} title="Copy All (⌘C)"><Icon.copy size={17} /><span className="tb-text">Copy</span></button>
-        <button className="tb tb-save" onClick={() => { void save(); }} disabled={busy} title="Save As (⌘S)"><Icon.save size={17} /><span className="tb-text">Save</span></button>
+        <button className="tb" onClick={() => { void copy(); }} disabled={busy} title={`Copy All (${mod}C)`}><Icon.copy size={17} /><span className="tb-text">Copy</span></button>
+        <button className="tb tb-save" onClick={() => { void save(); }} disabled={busy} title={`Save As (${mod}S)`}><Icon.save size={17} /><span className="tb-text">Save</span></button>
         <div className="share-wrap">
           <button className={`primary-btn${shareOpen ? " open" : ""}`} onClick={() => setShareOpen((v) => !v)}>
             <Icon.share size={16} /><span>Share</span><Icon.chevron size={13} />

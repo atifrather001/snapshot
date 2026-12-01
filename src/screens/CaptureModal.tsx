@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactElement } from "react";
 import { Icon } from "../components/Icons";
+import { prettyAccel } from "./SettingsModal";
 import type { CaptureSource } from "../lib/types";
 
 interface Props {
@@ -35,6 +36,11 @@ export default function CaptureModal({ open, mode, onClose, onPicked, onSample, 
   const [grabbing, setGrabbing] = useState<string | null>(null);
   const [showRegionPicker, setShowRegionPicker] = useState(false);
   const [needsPermission, setNeedsPermission] = useState(false);
+  const [areaKeys, setAreaKeys] = useState<string>("");
+  useEffect(() => {
+    if (!open) return;
+    void window.snapshot?.shortcuts?.get().then((s) => setAreaKeys(prettyAccel(s.actions.find((a) => a.id === "allInOne")?.accelerator ?? "").join(" ")));
+  }, [open]);
 
   useEffect(() => {
     if (!open || showRegionPicker) return;
@@ -176,7 +182,7 @@ export default function CaptureModal({ open, mode, onClose, onPicked, onSample, 
               <div className="region-icon"><Icon.region size={32} /></div>
               <h3>Select an area</h3>
               <p>Drag across any part of your screen to capture just that region. Press Esc to cancel.</p>
-              <div className="region-shortcut">⌘ + Shift + A  ·  Drag to select</div>
+              <div className="region-shortcut">{areaKeys ? `${areaKeys}  ·  ` : ""}Drag to select</div>
             </div>
           )}
 

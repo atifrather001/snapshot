@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { EditorDoc, SceneObject, ToolId } from "../lib/types";
-import { makeObject } from "./state";
+import { DROP_TOOLS, HIGHLIGHT_YELLOW, makeObject } from "./state";
 import { hexWithAlpha } from "./render";
 
 interface Props {
@@ -9,6 +9,7 @@ interface Props {
   zoom: number;
   selectedId: string | null;
   editingTextId: string | null;
+  droppedId: string | null;
   onSelect(id: string | null): void;
   onAdd(object: SceneObject): void;
   onUpdate(id: string, patch: Partial<SceneObject>, commit?: boolean): void;
@@ -21,6 +22,7 @@ type Drag =
   | { kind: "create"; sx: number; sy: number; x: number; y: number; w: number; h: number }
   | { kind: "move"; id: string; sx: number; sy: number; ox: number; oy: number }
   | { kind: "resize"; id: string; corner: "nw" | "ne" | "sw" | "se"; sx: number; sy: number; box: Box }
+  | { kind: "end"; id: string; which: "start" | "end"; ox: number; oy: number; ow: number; oh: number }
   | { kind: "erase" };
 
 interface Box { x: number; y: number; w: number; h: number }
@@ -35,7 +37,9 @@ const boxOf = (o: SceneObject): Box => ({
 });
 
 export default function CanvasStage(props: Props) {
-  const { doc, tool, zoom, selectedId, editingTextId, defaults } = props;
+  const { doc, tool, zoom, selectedId, editingTextId, droppedId, defaults } = props;
+  // With Arrow, Text or Highlight active you can still grab and move what is already there.
+  const canManipulate = tool === "move" || DROP_TOOLS.includes(tool);
   const stageRef = useRef<HTMLDivElement>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
   const [hoverId, setHoverId] = useState<string | null>(null);
@@ -48,6 +52,14 @@ export default function CanvasStage(props: Props) {
   const hitTest = useCallback((x: number, y: number) => {
     for (let i = doc.objects.length - 1; i >= 0; i--) {
       const o = doc.objects[i];
+      if (o.tool === "arrow" || o.tool === "line") {
+        // Lines are thin: hit within a few pixels of the segment, not its whole box.
+        const len2 = o.w * o.w + o.h * o.h || 1;
+        const t = Math.max(0, Math.min(1, ((x - o.x) * o.w + (y - o.y) * o.h) / len2));
+        const dist = Math.hypot(x - (o.x + t * o.w), y - (o.y + t * o.h));
+        if (dist <= o.strokeWidth / 2 + 12) return o;
+        continue;
+      }
       const b = boxOf(o);
       if (x >= b.x - 8 && x <= b.x + b.w + 8 && y >= b.y - 8 && y <= b.y + b.h + 8) return o;
     }
@@ -65,6 +77,16 @@ export default function CanvasStage(props: Props) {
     // inline text editor the moment it is created).
     e.preventDefault();
     const { x, y } = toDoc(e.clientX, e.clientY);
+
+    if (DROP_TOOLS.includes(tool)) {
+      const hit = hitTest(x, y);
+      if (hit) {
+        props.onSelect(hit.id);
+        setDrag({ kind: "move", id: hit.id, sx: x, sy: y, ox: hit.x, oy: hit.y });
+        return;
+      }
+      props.onSelect(null);
+    }
 
     if (tool === "text") {
       const o = makeObject("text", x, y, 380, 46, defaults);
@@ -93,7 +115,7 @@ export default function CanvasStage(props: Props) {
   const onPointerMove = (e: React.PointerEvent) => {
     const { x, y } = toDoc(e.clientX, e.clientY);
     if (!drag) {
-      if (tool === "move") setHoverId(hitTest(x, y)?.id ?? null);
+      if (canManipulate) setHoverId(hitTest(x, y)?.id ?? null);
       return;
     }
     switch (drag.kind) {
@@ -113,6 +135,10 @@ export default function CanvasStage(props: Props) {
         props.onUpdate(drag.id, { x: nx, y: ny, w: nw, h: nh }, false);
         break;
       }
+      case "end":
+        if (drag.which === "end") props.onUpdate(drag.id, { w: x - drag.ox, h: y - drag.oy }, false);
+        else props.onUpdate(drag.id, { x, y, w: drag.ox + drag.ow - x, h: drag.oy + drag.oh - y }, false);
+        break;
       case "erase":
         eraseAt(x, y);
         break;
@@ -120,7 +146,7 @@ export default function CanvasStage(props: Props) {
   };
 
   const finishDrag = () => {
-    if (drag?.kind === "move" || drag?.kind === "resize") {
+    if (drag?.kind === "move" || drag?.kind === "resize" || drag?.kind === "end") {
       // Commit the gesture so undo/redo has a single history entry.
       const live = doc.objects.find((o) => o.id === drag.id);
       if (live) props.onUpdate(drag.id, { x: live.x, y: live.y, w: live.w, h: live.h }, true);
@@ -131,7 +157,7 @@ export default function CanvasStage(props: Props) {
         const o = makeObject(tool, box.x, box.y, box.w, box.h, defaults);
         if (tool === "shape") { o.shape = defaults.shape ?? "rounded"; o.fill = defaults.fill ?? "#FFFFFF"; }
         if (tool === "callout") { o.shape = "rounded"; o.fill = defaults.fill ?? "#FFFFFF"; }
-        if (tool === "highlight") { o.fill = defaults.color ?? "#FBDF1B"; o.opacity = 60; }
+        if (tool === "highlight") { o.color = HIGHLIGHT_YELLOW; o.fill = HIGHLIGHT_YELLOW; o.opacity = 60; }
         if (tool === "blur") o.blur = defaults.blur ?? 18;
         if (tool === "stamp" || tool === "step") o.color = defaults.color ?? "#087ACC";
         props.onAdd(o);
@@ -147,7 +173,7 @@ export default function CanvasStage(props: Props) {
   }, []);
 
   const onObjectPointerDown = (e: React.PointerEvent, o: SceneObject) => {
-    if (tool !== "move") return;
+    if (!canManipulate) return;
     e.stopPropagation();
     const { x, y } = toDoc(e.clientX, e.clientY);
     props.onSelect(o.id);
@@ -159,6 +185,13 @@ export default function CanvasStage(props: Props) {
     if (!selected) return;
     const { x, y } = toDoc(e.clientX, e.clientY);
     setDrag({ kind: "resize", id: selected.id, corner, sx: x, sy: y, box: boxOf(selected) });
+  };
+
+  const startEndpoint = (e: React.PointerEvent, which: "start" | "end") => {
+    e.stopPropagation();
+    e.preventDefault();
+    if (!selected) return;
+    setDrag({ kind: "end", id: selected.id, which, ox: selected.x, oy: selected.y, ow: selected.w, oh: selected.h });
   };
 
   const selected = doc.objects.find((o) => o.id === selectedId) ?? null;
@@ -231,6 +264,7 @@ export default function CanvasStage(props: Props) {
             {doc.objects.map((o) => (
               <ObjectShape
                 key={o.id}
+                dropped={droppedId === o.id}
                 o={o}
                 doc={doc}
                 hovered={hoverId === o.id}
@@ -251,9 +285,17 @@ export default function CanvasStage(props: Props) {
             )}
           </svg>
 
-          {selected && selBox && tool === "move" && !editing && (
+          {selected && selBox && canManipulate && !editing && (selected.tool === "arrow" || selected.tool === "line") && (
+            <>
+              <div className={`selection selection-line${droppedId === selected.id ? " pop" : ""}`} style={{ left: selBox.x, top: selBox.y, width: selBox.w, height: selBox.h }} />
+              <span className="handle handle-end" style={{ left: selected.x, top: selected.y }} onPointerDown={(e) => startEndpoint(e, "start")} />
+              <span className="handle handle-end" style={{ left: selected.x + selected.w, top: selected.y + selected.h }} onPointerDown={(e) => startEndpoint(e, "end")} />
+            </>
+          )}
+
+          {selected && selBox && canManipulate && !editing && selected.tool !== "arrow" && selected.tool !== "line" && (
             <div
-              className="selection"
+              className={`selection${droppedId === selected.id ? " pop" : ""}`}
               style={{ left: selBox.x, top: selBox.y, width: selBox.w, height: selBox.h }}
             >
               {(["nw", "ne", "sw", "se"] as const).map((c) => (
@@ -268,7 +310,7 @@ export default function CanvasStage(props: Props) {
 
           {editing && (
             <textarea
-              className="text-editor"
+              className={`text-editor${droppedId === editing.id ? " pop" : ""}`}
               ref={(el) => { if (el && document.activeElement !== el) { el.focus(); el.select(); } }}
               value={editing.text ?? ""}
               style={{
@@ -299,7 +341,16 @@ function normalize(d: { x: number; y: number; w: number; h: number }): Box {
   return { x: Math.min(d.x, d.x + d.w), y: Math.min(d.y, d.y + d.h), w: Math.abs(d.w), h: Math.abs(d.h) };
 }
 
-function ObjectShape({
+// Newly dropped annotations pop in; everything else renders as is.
+function ObjectShape(props: {
+  o: SceneObject; doc: EditorDoc; hovered: boolean; dropped: boolean;
+  onPointerDown(e: React.PointerEvent): void; onDoubleClick(): void;
+}) {
+  const shape = <ObjectShapeInner {...props} />;
+  return props.dropped ? <g className="drop-in">{shape}</g> : shape;
+}
+
+function ObjectShapeInner({
   o, doc, hovered, onPointerDown, onDoubleClick,
 }: {
   o: SceneObject; doc: EditorDoc; hovered: boolean;

@@ -3,7 +3,7 @@ import { Icon } from "../components/Icons";
 import WindowChrome from "../components/WindowChrome";
 import { brand } from "../theme/tokens";
 import type { EditorDoc, SceneObject, ToolId } from "../lib/types";
-import { initialState, reducer, TOOL_META } from "./state";
+import { DROP_TOOLS, initialState, makeDropObject, reducer, TOOL_META } from "./state";
 import CanvasStage from "./CanvasStage";
 import Inspector from "./Inspector";
 import { loadImage, renderComposite } from "./render";
@@ -209,6 +209,28 @@ export default function EditorScreen({ doc, platform, onExit, onNewCapture, onTo
     };
   }, [save, copy, state.selectedId]);
 
+  // Snagit-style: clicking Arrow, Text or Highlight drops a ready-made annotation
+  // in the middle of what you can see, selected so you can drag it into place.
+  const pickTool = (id: ToolId) => {
+    if (!DROP_TOOLS.includes(id) || !state.doc.image) { dispatch({ type: "tool", tool: id }); return; }
+    let cx = state.doc.width / 2;
+    let cy = state.doc.height / 2;
+    const inner = canvasArea.current?.querySelector(".stage-inner");
+    const scroller = canvasArea.current?.querySelector(".stage-scroll");
+    if (inner && scroller) {
+      const a = inner.getBoundingClientRect();
+      const v = scroller.getBoundingClientRect();
+      const l = Math.max(a.left, v.left), r = Math.min(a.right, v.right);
+      const t = Math.max(a.top, v.top), b = Math.min(a.bottom, v.bottom);
+      if (r > l && b > t) { cx = ((l + r) / 2 - a.left) / state.zoom; cy = ((t + b) / 2 - a.top) / state.zoom; }
+    }
+    // Repeated clicks cascade so new annotations don't land on top of each other.
+    const n = state.doc.objects.filter((o) => o.tool === id).length % 6;
+    const object = makeDropObject(id, cx + n * 28, cy + n * 28, state.doc, defaults);
+    dispatch({ type: "drop", object });
+    if (id === "text") dispatch({ type: "editText", id: object.id });
+  };
+
   const [railTip, setRailTip] = useState<{ id: ToolId; left: number; top: number } | null>(null);
   const showTip = (id: ToolId, el: HTMLElement) => {
     const r = el.getBoundingClientRect();
@@ -286,7 +308,7 @@ export default function EditorScreen({ doc, platform, onExit, onNewCapture, onTo
                   <button
                     key={t.id}
                     className={`rail-btn${state.tool === t.id ? " active" : ""}`}
-                    onClick={() => dispatch({ type: "tool", tool: t.id })}
+                    onClick={() => pickTool(t.id)}
                     onMouseEnter={(e) => showTip(t.id, e.currentTarget)}
                     onMouseLeave={() => setRailTip(null)}
                     onFocus={(e) => showTip(t.id, e.currentTarget)}
@@ -333,6 +355,7 @@ export default function EditorScreen({ doc, platform, onExit, onNewCapture, onTo
             zoom={state.zoom}
             selectedId={state.selectedId}
             editingTextId={state.editingTextId}
+            droppedId={state.droppedId}
             onSelect={(id) => dispatch({ type: "select", id })}
             onAdd={(object) => dispatch({ type: "add", object })}
             onUpdate={(id, patch, commit) => dispatch({ type: "update", id, patch, commit })}
@@ -342,7 +365,11 @@ export default function EditorScreen({ doc, platform, onExit, onNewCapture, onTo
           />
           <footer className="statusbar">
             <span className="status-hint">
-              {state.tool === "move" ? "Drag annotations to move · corner handles resize" : `${TOOL_META.find((t) => t.id === state.tool)?.label} — drag on the canvas`}
+              {state.tool === "move"
+                ? "Drag annotations to move · corner handles resize"
+                : DROP_TOOLS.includes(state.tool)
+                  ? `${TOOL_META.find((t) => t.id === state.tool)?.label} — drag it into place · drag on empty space to draw another`
+                  : `${TOOL_META.find((t) => t.id === state.tool)?.label} — drag on the canvas`}
             </span>
             <span className="status-right">
               <Icon.keyboard size={14} /> <kbd>{mod}Z</kbd> undo · <kbd>{mod}S</kbd> save · <kbd>Esc</kbd> deselect

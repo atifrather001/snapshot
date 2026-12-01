@@ -9,11 +9,13 @@ export interface EditorState {
   past: EditorDoc[];
   future: EditorDoc[];
   toast: string | null;
+  droppedId: string | null; // last object dropped in by a tool click; drives the pop-in animation
 }
 
 export type Action =
   | { type: "tool"; tool: ToolId }
   | { type: "add"; object: SceneObject }
+  | { type: "drop"; object: SceneObject }
   | { type: "update"; id: string; patch: Partial<SceneObject>; commit?: boolean }
   | { type: "delete"; id: string }
   | { type: "select"; id: string | null }
@@ -24,6 +26,36 @@ export type Action =
   | { type: "toast"; message: string | null }
   | { type: "doc"; doc: EditorDoc; push?: boolean }
   | { type: "load"; doc: EditorDoc };
+
+// Tools that drop a ready-made annotation onto the capture when clicked.
+export const DROP_TOOLS: ToolId[] = ["arrow", "text", "highlight"];
+
+export const HIGHLIGHT_YELLOW = "#FBDF1B";
+
+/** A default annotation for a drop tool, centred on (cx, cy) in document pixels. */
+export function makeDropObject(tool: ToolId, cx: number, cy: number, doc: { width: number; height: number }, defaults: Partial<SceneObject>): SceneObject {
+  const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
+  if (tool === "arrow") {
+    const len = clamp(Math.min(doc.width, doc.height) * 0.28, 120, 360);
+    const dx = len * 0.82, dy = len * 0.5;
+    return makeObject("arrow", cx - dx / 2, cy + dy / 2, dx, -dy, defaults);
+  }
+  if (tool === "highlight") {
+    const w = clamp(doc.width * 0.24, 160, 420);
+    const h = clamp(w * 0.16, 34, 64);
+    const o = makeObject("highlight", cx - w / 2, cy - h / 2, w, h, defaults);
+    o.color = HIGHLIGHT_YELLOW; o.fill = HIGHLIGHT_YELLOW; o.opacity = 60;
+    return o;
+  }
+  // text
+  const fontSize = defaults.fontSize ?? 34;
+  const o = makeObject("text", 0, 0, 260, fontSize * 1.4, defaults);
+  o.x = cx - o.w / 2; o.y = cy - o.h / 2;
+  o.text = "Text";
+  o.fontSize = fontSize;
+  o.color = defaults.color ?? "#1F242B";
+  return o;
+}
 
 export const uid = () => Math.random().toString(36).slice(2, 10);
 
@@ -43,7 +75,7 @@ export function makeObject(tool: ToolId, x: number, y: number, w: number, h: num
 }
 
 export function initialState(doc: EditorDoc): EditorState {
-  return { doc, tool: "move", selectedId: null, editingTextId: null, zoom: 1, past: [], future: [], toast: null };
+  return { doc, tool: "move", selectedId: null, editingTextId: null, zoom: 1, past: [], future: [], toast: null, droppedId: null };
 }
 
 function withDoc(state: EditorState, doc: EditorDoc, commit = true): EditorState {
@@ -57,7 +89,13 @@ export function reducer(state: EditorState, action: Action): EditorState {
       return { ...state, tool: action.tool, selectedId: action.tool === "move" ? state.selectedId : null, editingTextId: null };
     case "add": {
       const doc = { ...state.doc, objects: [...state.doc.objects, action.object] };
-      return { ...withDoc(state, doc), selectedId: action.object.id, tool: "move" };
+      // Snagit-style tools stay active after drawing, so the next drag draws another.
+      const tool = DROP_TOOLS.includes(action.object.tool) ? state.tool : "move";
+      return { ...withDoc(state, doc), selectedId: action.object.id, tool };
+    }
+    case "drop": {
+      const doc = { ...state.doc, objects: [...state.doc.objects, action.object] };
+      return { ...withDoc(state, doc), selectedId: action.object.id, tool: action.object.tool, droppedId: action.object.id };
     }
     case "update": {
       const doc = {
@@ -71,7 +109,7 @@ export function reducer(state: EditorState, action: Action): EditorState {
       return { ...withDoc(state, doc), selectedId: null, editingTextId: null };
     }
     case "select":
-      return { ...state, selectedId: action.id, editingTextId: null };
+      return { ...state, selectedId: action.id, editingTextId: null, droppedId: null };
     case "editText":
       return { ...state, editingTextId: action.id };
     case "undo": {

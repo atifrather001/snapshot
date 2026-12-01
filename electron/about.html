@@ -53,7 +53,7 @@
   <div class="icon"><img src="assets/icon.png" alt="" /></div>
   <h1 id="name">Snapshot</h1>
   <div class="version" id="version">Version</div>
-  <div class="tagline">Capture it. Perfect it. Share it.</div>
+  <div class="tagline">An App by NexaSecure Cloud and AI</div>
   <p class="desc">A screen capture and markup tool for macOS and Windows. Grab a region, a window or the whole screen, mark it up with arrows, text, highlights and blur, then copy, save or share it.</p>
 
   <div class="buttons">
@@ -74,7 +74,7 @@
   </button>
 
   <footer>
-    <div id="copyright">© 2026 Snapshot</div>
+    <div id="copyright">© 2026 NexaSecure Cloud and AI</div>
     <div>Made for macOS and Windows. Everything stays on your computer.</div>
     <div id="source-line" hidden>Source code: <a id="source"></a> <span aria-hidden="true">↗</span></div>
     <div>Includes Electron, Chromium and other <a id="oss">open-source software</a>.</div>
@@ -85,7 +85,7 @@
   api.info().then((i) => {
     document.getElementById("name").textContent = i.name;
     document.getElementById("version").textContent = `Version ${i.version}`;
-    document.getElementById("copyright").textContent = `© ${new Date().getFullYear()} ${i.name}`;
+    document.getElementById("copyright").textContent = `© ${new Date().getFullYear()} NexaSecure Cloud and AI`;
     const repoShort = i.repoUrl ? i.repoUrl.replace(/^https?:\/\//, "") : "";
     const text = `${i.name} ${i.version}\nElectron ${i.electron} · Chromium ${i.chrome} · Node ${i.node}\n${i.os} (${i.arch})` + (repoShort ? `\n${repoShort}` : "");
     if (repoShort) {

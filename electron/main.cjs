@@ -210,7 +210,7 @@ function osLabel() {
 function showAbout() {
   if (aboutWindow && !aboutWindow.isDestroyed()) { aboutWindow.show(); aboutWindow.focus(); return; }
   aboutWindow = new BrowserWindow({
-    width: 480, height: 630, resizable: false, minimizable: false, maximizable: false, fullscreenable: false,
+    width: 480, height: 650, resizable: false, minimizable: false, maximizable: false, fullscreenable: false,
     show: false, title: "About Snapshot", backgroundColor: "#0E1116",
     titleBarStyle: isMac ? "hiddenInset" : "default",
     trafficLightPosition: isMac ? { x: 14, y: 14 } : undefined,

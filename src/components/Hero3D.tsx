@@ -178,14 +178,14 @@ export default function Hero3D({ scroll }: { scroll: number }) {
 
     // blue arrow card
     addChip(0.95, 0.95, -1.92, 0.98, 0.5, (g) => {
-      g.strokeStyle = "#087ACC";
+      g.strokeStyle = "#6E8137";
       g.lineWidth = 16;
       g.lineCap = "round";
       g.beginPath();
       g.moveTo(26, 78);
       g.quadraticCurveTo(48, 46, 82, 24);
       g.stroke();
-      g.fillStyle = "#087ACC";
+      g.fillStyle = "#6E8137";
       g.beginPath();
       g.moveTo(96, 12);
       g.lineTo(104, 44);
@@ -209,7 +209,7 @@ export default function Hero3D({ scroll }: { scroll: number }) {
 
     // All-in-One pill
     const pillTex = texFrom(makeCanvas(340, 100, (g) => {
-      g.fillStyle = "#087ACC";
+      g.fillStyle = "#6E8137";
       rounded(g, 0, 0, 340, 100, 50);
       g.fill();
       g.fillStyle = "#ffffff";
@@ -227,7 +227,7 @@ export default function Hero3D({ scroll }: { scroll: number }) {
 
     // annotation callout card
     addChip(1.75, 1.3, 1.86, 1.12, 0.34, (g) => {
-      g.fillStyle = "#087ACC";
+      g.fillStyle = "#6E8137";
       g.fillRect(0, 0, 1.75 * 120, 10);
       g.fillStyle = "#1F242B";
       g.font = "600 34px Montserrat, sans-serif";
@@ -236,7 +236,7 @@ export default function Hero3D({ scroll }: { scroll: number }) {
       g.font = "500 19px Noto Sans, sans-serif";
       g.fillText("Arrows, callouts and", 26, 92);
       g.fillText("blur in one pass.", 26, 118);
-      g.fillStyle = "#087ACC";
+      g.fillStyle = "#6E8137";
       rounded(g, 16, 76, 4, 52, 2);
       g.fill();
     }, new THREE.Vector3(0.8, 0.6, 0.6), -0.03);

@@ -18,6 +18,12 @@ contextBridge.exposeInMainWorld("snapshot", {
   libraryList: () => ipcRenderer.invoke("library:list"),
   librarySave: (payload) => ipcRenderer.invoke("library:save", payload),
   libraryOpenFolder: () => ipcRenderer.invoke("library:openFolder"),
+  shortcuts: {
+    get: () => ipcRenderer.invoke("shortcuts:get"),
+    set: (action, accelerator) => ipcRenderer.invoke("shortcuts:set", { action, accelerator }),
+    reset: () => ipcRenderer.invoke("shortcuts:reset"),
+    pause: (paused) => ipcRenderer.invoke("shortcuts:pause", paused),
+  },
   onCaptureResult: (cb) => {
     const listener = (_e, payload) => cb(payload);
     ipcRenderer.on("capture:result", listener);

@@ -13,9 +13,10 @@ interface Props {
   platform: string;
   onOpenCapture(dataUrl: string, name: string): void;
   onNewCapture(): void;
+  onOpenSettings(): void;
 }
 
-export default function Library({ platform, onOpenCapture, onNewCapture }: Props) {
+export default function Library({ platform, onOpenCapture, onNewCapture, onOpenSettings }: Props) {
   const [captures, setCaptures] = useState<CaptureFile[]>([]);
   const [loading, setLoading] = useState(false);
   const [dir, setDir] = useState<string | null>(null);
@@ -98,7 +99,7 @@ export default function Library({ platform, onOpenCapture, onNewCapture }: Props
           <button className="nav-btn"><Icon.star size={19} /><span>Favorites</span></button>
           <button className="nav-btn"><Icon.folder size={19} /><span>Collections</span></button>
           <div className="rail-grow" />
-          <button className="nav-btn"><Icon.sliders size={19} /><span>Settings</span></button>
+          <button className="nav-btn" onClick={onOpenSettings}><Icon.sliders size={19} /><span>Settings</span></button>
           <div className="rail-avatar" title="Local account">AR</div>
         </nav>
 

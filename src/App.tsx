@@ -3,6 +3,7 @@ import Home from "./screens/Home";
 import Library from "./screens/Library";
 import EditorScreen from "./editor/EditorScreen";
 import CaptureModal from "./screens/CaptureModal";
+import SettingsModal from "./screens/SettingsModal";
 import { makeSampleCapture } from "./lib/sample";
 import type { EditorDoc } from "./lib/types";
 
@@ -32,6 +33,7 @@ export default function App() {
   const [captureOpen, setCaptureOpen] = useState(false);
   const [captureMode, setCaptureMode] = useState("all-in-one");
   const [toast, setToast] = useState<string | null>(null);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   // Bumped on every new document so the editor remounts with the new capture
   // instead of keeping the previous image when a capture starts from the editor.
   const [docSeq, setDocSeq] = useState(0);
@@ -100,6 +102,7 @@ export default function App() {
           platform={platform}
           onOpenCapture={openDoc}
           onNewCapture={() => { setCaptureMode("all-in-one"); setCaptureOpen(true); }}
+          onOpenSettings={() => setSettingsOpen(true)}
         />
       ) : (
         <Home
@@ -109,8 +112,10 @@ export default function App() {
           onOpenLibrary={() => setScreen("library")}
           onOpenEditor={() => { void loadSample(); }}
           onSample={() => { void loadSample(); }}
+          onOpenSettings={() => setSettingsOpen(true)}
         />
       )}
+      <SettingsModal open={settingsOpen} onClose={() => setSettingsOpen(false)} />
       <CaptureModal
         open={captureOpen}
         mode={captureMode}

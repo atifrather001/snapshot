@@ -14,6 +14,7 @@ interface Props {
   onOpenLibrary(): void;
   onSample(): void;
   thumbnail: string | null;
+  onOpenSettings(): void;
 }
 
 const CAPTURE_MODES = [
@@ -44,7 +45,7 @@ const FEATURES = [
   },
 ];
 
-export default function Home({ platform, onCapture, onOpenEditor, onOpenLibrary, onSample, thumbnail }: Props) {
+export default function Home({ platform, onCapture, onOpenEditor, onOpenLibrary, onSample, thumbnail, onOpenSettings }: Props) {
   const heroRef = useRef<HTMLDivElement>(null);
   const fallbackThumb = useMemo(() => makeSampleCapture(900, 560), []);
   const thumb = thumbnail ?? fallbackThumb;
@@ -92,7 +93,7 @@ export default function Home({ platform, onCapture, onOpenEditor, onOpenLibrary,
           <button className="nav-btn"><Icon.star size={19} /><span>Favorites</span></button>
           <button className="nav-btn"><Icon.folder size={19} /><span>Collections</span></button>
           <div className="rail-grow" />
-          <button className="nav-btn"><Icon.sliders size={19} /><span>Settings</span></button>
+          <button className="nav-btn" onClick={onOpenSettings}><Icon.sliders size={19} /><span>Settings</span></button>
           <div className="rail-avatar" title="Local account">AR</div>
         </nav>
 

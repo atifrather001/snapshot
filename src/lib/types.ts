@@ -47,7 +47,26 @@ export interface CaptureSource {
   thumbnail: string | null;
 }
 
+export interface ShortcutAction {
+  id: string;
+  label: string;
+  accelerator: string;
+  default: string;
+  status: "ok" | "taken" | "off";
+}
+export interface ShortcutState {
+  actions: ShortcutAction[];
+  reserved: Record<string, string>;
+  platform: string;
+}
+
 export interface SnapshotBridge {
+  shortcuts?: {
+    get(): Promise<ShortcutState>;
+    set(action: string, accelerator: string): Promise<{ ok: boolean; error?: string; state: ShortcutState }>;
+    reset(): Promise<ShortcutState>;
+    pause(paused: boolean): Promise<boolean>;
+  };
   isDesktop: true;
   platform: string;
   captureDesktop(): Promise<CaptureSource[]>;

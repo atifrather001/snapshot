@@ -211,7 +211,7 @@ function showAbout() {
   if (aboutWindow && !aboutWindow.isDestroyed()) { aboutWindow.show(); aboutWindow.focus(); return; }
   aboutWindow = new BrowserWindow({
     width: 480, height: 650, resizable: false, minimizable: false, maximizable: false, fullscreenable: false,
-    show: false, title: "About Snapshot", backgroundColor: "#0E1116",
+    show: false, title: "About Snapshot", backgroundColor: "#0E131B",
     titleBarStyle: isMac ? "hiddenInset" : "default",
     trafficLightPosition: isMac ? { x: 14, y: 14 } : undefined,
     autoHideMenuBar: true,
@@ -252,11 +252,177 @@ ipcMain.on("about:open", (_event, which) => {
 ipcMain.on("about:copy", (_event, text) => clipboard.writeText(String(text || "")));
 ipcMain.on("about:close", () => aboutWindow?.close());
 
-const SHORTCUT = "CommandOrControl+Shift+A";
+// --- Global capture shortcuts ---------------------------------------------------
+// Work system-wide, even when Snapshot is hidden in the menu bar / tray.
+// Defaults avoid Snagit's (Control+Shift+C on Mac, Print Screen on Windows) so
+// both apps can run side by side.
+const SHORTCUT_ACTIONS = {
+  allInOne: { label: "All-in-One (select an area)", run: () => captureRegionFromBackground() },
+  fullscreen: { label: "Fullscreen", run: () => captureScreenFromBackground() },
+  window: { label: "Front window", run: () => captureWindowFromBackground() },
+};
+const DEFAULT_SHORTCUTS = {
+  allInOne: "CommandOrControl+Shift+A",
+  fullscreen: "CommandOrControl+Shift+Alt+F",
+  window: "CommandOrControl+Shift+Alt+W",
+};
+// Keys we refuse or warn about. Values are shown to the user.
+const RESERVED_SHORTCUTS = {
+  "Control+Shift+C": "Snagit (All-in-One capture on Mac)",
+  "PrintScreen": "Snagit / Windows screenshot key",
+  "Command+Shift+3": "macOS screenshot of the screen",
+  "Command+Shift+4": "macOS screenshot of a selection",
+  "Command+Shift+5": "macOS Screenshot app",
+  "Command+Shift+6": "macOS Touch Bar screenshot",
+  "Command+Space": "Spotlight",
+  "Command+Tab": "macOS app switcher",
+  "Command+Q": "Quit app", "Command+W": "Close window", "Command+C": "Copy", "Command+V": "Paste",
+  "Command+X": "Cut", "Command+Z": "Undo", "Command+A": "Select all", "Command+S": "Save", "Command+H": "Hide app",
+  "Control+C": "Copy", "Control+V": "Paste", "Control+X": "Cut", "Control+Z": "Undo", "Control+A": "Select all",
+  "Control+S": "Save", "Alt+F4": "Close window", "Alt+Tab": "Window switcher",
+};
+let shortcuts = { ...DEFAULT_SHORTCUTS };
+let shortcutStatus = {}; // action -> "ok" | "taken" | "off"
+
+const shortcutsFile = () => path.join(app.getPath("userData"), "shortcuts.json");
+
+// Normalise "CommandOrControl" to this platform's key so comparisons work.
+function normAccel(a) {
+  if (!a) return "";
+  const parts = a.split("+").map((k) => (k === "CommandOrControl" || k === "CmdOrCtrl" ? (isMac ? "Command" : "Control") : k === "Cmd" ? "Command" : k === "Ctrl" ? "Control" : k === "Option" ? "Alt" : k));
+  const order = ["Command", "Control", "Alt", "Shift"];
+  const mods = order.filter((m) => parts.includes(m));
+  const keys = parts.filter((k) => !order.includes(k));
+  return [...mods, ...keys].join("+");
+}
+
+async function loadShortcuts() {
+  try {
+    const saved = JSON.parse(await fs.readFile(shortcutsFile(), "utf8"));
+    for (const k of Object.keys(DEFAULT_SHORTCUTS)) if (k in saved) shortcuts[k] = saved[k] || "";
+  } catch { /* first run: defaults */ }
+}
+
+async function saveShortcuts() {
+  await fs.writeFile(shortcutsFile(), JSON.stringify(shortcuts, null, 2));
+}
+
+function registerShortcuts() {
+  globalShortcut.unregisterAll();
+  shortcutStatus = {};
+  for (const [action, accel] of Object.entries(shortcuts)) {
+    if (!accel) { shortcutStatus[action] = "off"; continue; }
+    let ok = false;
+    try { ok = globalShortcut.register(accel, () => { void SHORTCUT_ACTIONS[action].run(); }); } catch { ok = false; }
+    shortcutStatus[action] = ok ? "ok" : "taken";
+    if (!ok) console.warn(`Could not register ${accel} for ${action}; another app is using it.`);
+  }
+  buildAppMenu();
+  if (tray) tray.setContextMenu(buildTrayMenu());
+}
+
+function shortcutState() {
+  return {
+    actions: Object.entries(SHORTCUT_ACTIONS).map(([id, a]) => ({
+      id, label: a.label, accelerator: shortcuts[id] || "", default: DEFAULT_SHORTCUTS[id], status: shortcutStatus[id] || "off",
+    })),
+    reserved: RESERVED_SHORTCUTS,
+    platform: process.platform,
+  };
+}
+
+/** Why `accel` can't (or shouldn't) be used for `action`, or null if it's fine. */
+function shortcutProblem(action, accel) {
+  if (!accel) return null;
+  const n = normAccel(accel);
+  const parts = n.split("+");
+  if (!parts.some((p) => ["Command", "Control", "Alt"].includes(p)) && !/^F\d+$|^PrintScreen$/.test(parts[parts.length - 1])) {
+    return "Add Command, Control or Option so normal typing isn't captured.";
+  }
+  const reserved = Object.entries(RESERVED_SHORTCUTS).find(([k]) => normAccel(k) === n);
+  if (reserved) return `Already used by ${reserved[1]}.`;
+  const dup = Object.entries(shortcuts).find(([k, v]) => k !== action && v && normAccel(v) === n);
+  if (dup) return `Already used for ${SHORTCUT_ACTIONS[dup[0]].label} in Snapshot.`;
+  return null;
+}
+
+ipcMain.handle("shortcuts:get", () => shortcutState());
+ipcMain.handle("shortcuts:set", async (_event, { action, accelerator }) => {
+  if (!(action in SHORTCUT_ACTIONS)) return { ok: false, error: "Unknown action", state: shortcutState() };
+  const problem = shortcutProblem(action, accelerator);
+  if (problem) return { ok: false, error: problem, state: shortcutState() };
+  const previous = shortcuts[action];
+  shortcuts[action] = accelerator || "";
+  registerShortcuts();
+  if (accelerator && shortcutStatus[action] === "taken") {
+    shortcuts[action] = previous;
+    registerShortcuts();
+    return { ok: false, error: "Another app is already using that shortcut.", state: shortcutState() };
+  }
+  await saveShortcuts();
+  return { ok: true, state: shortcutState() };
+});
+ipcMain.handle("shortcuts:reset", async () => {
+  shortcuts = { ...DEFAULT_SHORTCUTS };
+  registerShortcuts();
+  await saveShortcuts();
+  return shortcutState();
+});
+// While the user is recording a new key, stop the old ones from firing.
+ipcMain.handle("shortcuts:pause", (_event, paused) => { if (paused) globalShortcut.unregisterAll(); else registerShortcuts(); return true; });
+
+// Fullscreen from anywhere: grab the display under the pointer.
+async function captureScreenFromBackground() {
+  if (screenPermission() === "denied" || screenPermission() === "restricted") return askPermission();
+  const display = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
+  const hadMain = Boolean(mainWindow && mainWindow.isVisible());
+  if (hadMain) { mainWindow.hide(); await wait(300); }
+  let image = null;
+  try { image = await grabDisplay(display); } catch { image = null; }
+  if (!image) { if (hadMain) showMainWindow(); return askPermission(); }
+  await openCaptured(image.toDataURL(), `Snapshot Fullscreen ${timestamp()}.png`);
+}
+
+// Front window from anywhere: the topmost window that isn't Snapshot's.
+async function captureWindowFromBackground() {
+  if (screenPermission() === "denied" || screenPermission() === "restricted") return askPermission();
+  const hadMain = Boolean(mainWindow && mainWindow.isVisible());
+  if (hadMain) { mainWindow.hide(); await wait(300); }
+  const displays = screen.getAllDisplays();
+  const fullWidth = Math.round(Math.max(...displays.map((d) => d.size.width * (d.scaleFactor || 1))));
+  const fullHeight = Math.round(Math.max(...displays.map((d) => d.size.height * (d.scaleFactor || 1))));
+  let sources = [];
+  try { sources = await desktopCapturer.getSources({ types: ["window"], thumbnailSize: { width: fullWidth, height: fullHeight }, fetchWindowIcons: false }); } catch { sources = []; }
+  const own = ownSourceIds();
+  const win = sources.find((s) => !own.has(s.id) && !s.thumbnail.isEmpty() && s.name);
+  if (!win) { if (hadMain) showMainWindow(); return askPermission(); }
+  await openCaptured(win.thumbnail.toDataURL(), `Snapshot Window ${timestamp()}.png`);
+}
+
+async function openCaptured(dataUrl, name) {
+  const saved = await saveToLibrary(dataUrl, name);
+  showMainWindow();
+  const send = () => mainWindow.webContents.send("capture:result", { dataUrl, name: path.basename(saved.filePath || name) });
+  if (mainWindow.webContents.isLoading()) mainWindow.webContents.once("did-finish-load", send); else send();
+}
+
+async function askPermission() {
+  showMainWindow();
+  const { response } = await dialog.showMessageBox(mainWindow, {
+    type: "warning",
+    message: "Snapshot needs Screen Recording permission",
+    detail: "Turn on Snapshot in System Settings → Privacy & Security → Screen & System Audio Recording, then quit and reopen Snapshot.",
+    buttons: ["Open System Settings", "Cancel"],
+  });
+  if (response === 0) shell.openExternal("x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture");
+}
 
 function buildTrayMenu() {
   return Menu.buildFromTemplate([
-    { label: "Capture Region", accelerator: SHORTCUT, click: () => { void captureRegionFromBackground(); } },
+    { label: "Capture Area (All-in-One)", accelerator: shortcuts.allInOne || undefined, click: () => { void captureRegionFromBackground(); } },
+    { label: "Capture Fullscreen", accelerator: shortcuts.fullscreen || undefined, click: () => { void captureScreenFromBackground(); } },
+    { label: "Capture Front Window", accelerator: shortcuts.window || undefined, click: () => { void captureWindowFromBackground(); } },
+    { type: "separator" },
     { label: "Open Snapshot", click: showMainWindow },
     { label: "Open Captures Folder", click: async () => { const dir = await ensureLibraryDir(); shell.openPath(dir); } },
     { type: "separator" },
@@ -290,7 +456,9 @@ function buildAppMenu() {
     {
       label: "Capture",
       submenu: [
-        { label: "Capture Region", accelerator: SHORTCUT, click: () => { void captureRegionFromBackground(); } },
+        { label: "Capture Area (All-in-One)", accelerator: shortcuts.allInOne || undefined, click: () => { void captureRegionFromBackground(); } },
+        { label: "Capture Fullscreen", accelerator: shortcuts.fullscreen || undefined, click: () => { void captureScreenFromBackground(); } },
+        { label: "Capture Front Window", accelerator: shortcuts.window || undefined, click: () => { void captureWindowFromBackground(); } },
         { label: "Open Captures Folder", click: async () => { const dir = await ensureLibraryDir(); shell.openPath(dir); } },
         ...(isMac ? [] : [{ type: "separator" }, { label: "Exit", click: () => { isQuitting = true; app.quit(); } }]),
       ],
@@ -316,12 +484,13 @@ if (!app.requestSingleInstanceLock()) {
     buildAppMenu();
     createWindow();
     createTray();
-    if (!globalShortcut.register(SHORTCUT, () => { void captureRegionFromBackground(); })) {
-      console.warn(`Could not register ${SHORTCUT}; another app is using it.`);
-    }
+    void loadShortcuts().then(registerShortcuts);
     app.on("activate", showMainWindow);
     // Test hook, like SNAPSHOT_USER_DATA: open the About window at launch.
     if (process.env.SNAPSHOT_OPEN_ABOUT) showAbout();
+    // Test hook: run a shortcut's action as if its keys were pressed.
+    const testAction = process.env.SNAPSHOT_RUN_SHORTCUT;
+    if (testAction && SHORTCUT_ACTIONS[testAction]) setTimeout(() => { void SHORTCUT_ACTIONS[testAction].run(); }, 2500);
   });
 }
 

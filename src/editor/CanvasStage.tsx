@@ -473,7 +473,7 @@ export default function CanvasStage(props: Props) {
               const m = (marqueeDraft || marquee)!;
               return (
                 <g className="marquee">
-                  <rect x={m.x} y={m.y} width={m.w} height={m.h} fill="rgba(8,122,204,.08)" stroke="#ffffff" strokeWidth={1.5} vectorEffect="non-scaling-stroke" />
+                  <rect x={m.x} y={m.y} width={m.w} height={m.h} fill="rgba(110,129,55,.10)" stroke="#ffffff" strokeWidth={1.5} vectorEffect="non-scaling-stroke" />
                   <rect className="ants" x={m.x} y={m.y} width={m.w} height={m.h} fill="none" stroke="#0B1520" strokeWidth={1.5} strokeDasharray="6 5" vectorEffect="non-scaling-stroke" />
                 </g>
               );
@@ -612,7 +612,7 @@ function ObjectShapeInner({
       return (
         <g {...common}>
           {o.src && <image href={o.src} x={b.x} y={b.y} width={b.w} height={b.h} preserveAspectRatio="none" />}
-          {hovered && <rect x={b.x} y={b.y} width={b.w} height={b.h} fill="none" stroke="#087ACC" strokeWidth={1.5} strokeDasharray="5 4" vectorEffect="non-scaling-stroke" />}
+          {hovered && <rect x={b.x} y={b.y} width={b.w} height={b.h} fill="none" stroke="#6E8137" strokeWidth={1.5} strokeDasharray="5 4" vectorEffect="non-scaling-stroke" />}
         </g>
       );
     case "shape":
@@ -694,7 +694,7 @@ function ObjectShapeInner({
               opacity={o.opacity / 100}
             />
           )}
-          <rect x={b.x} y={b.y} width={b.w} height={b.h} rx={10} fill="none" stroke={hovered ? "#087ACC" : "transparent"} strokeWidth={2} strokeDasharray="5 4" />
+          <rect x={b.x} y={b.y} width={b.w} height={b.h} rx={10} fill="none" stroke={hovered ? "#6E8137" : "transparent"} strokeWidth={2} strokeDasharray="5 4" />
         </g>
       );
     case "spotlight":
@@ -729,14 +729,14 @@ function ObjectShapeInner({
             pointerEvents="none"
           />
           <rect x={b2.x} y={b2.y} width={b2.w} height={b2.h} fill="none" stroke="#ffffff" strokeWidth={2} strokeDasharray="8 6" vectorEffect="non-scaling-stroke" />
-          <rect x={b2.x} y={b2.y} width={b2.w} height={b2.h} fill="none" stroke="#087ACC" strokeWidth={1} vectorEffect="non-scaling-stroke" />
+          <rect x={b2.x} y={b2.y} width={b2.w} height={b2.h} fill="none" stroke="#6E8137" strokeWidth={1} vectorEffect="non-scaling-stroke" />
         </g>
       );
     }
     case "cutout":
       return (
         <g {...common}>
-          <rect x={b.x} y={b.y} width={b.w} height={b.h} rx={8} fill="url(#checker)" stroke="rgba(8,122,204,.55)" strokeWidth={1.5} strokeDasharray="6 4" />
+          <rect x={b.x} y={b.y} width={b.w} height={b.h} rx={8} fill="url(#checker)" stroke="rgba(110,129,55,.6)" strokeWidth={1.5} strokeDasharray="6 4" />
         </g>
       );
     case "step": {

@@ -10,8 +10,8 @@ page.on("pageerror", (e) => errors.push(String(e)));
 await new Promise((r) => setTimeout(r, 1500));
 const info = await page.evaluate(() => ({
   title: document.title,
-  bridge: Boolean(window.snagit),
-  platform: window.snagit?.platform ?? null,
+  bridge: Boolean(window.snapshot),
+  platform: window.snapshot?.platform ?? null,
   hasHome: Boolean(document.querySelector(".app-window.home")),
   chromeNative: document.querySelector(".window-chrome")?.className ?? null,
   trafficHidden: getComputedStyle(document.querySelector(".traffic") ?? document.body).display,

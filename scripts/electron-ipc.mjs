@@ -3,9 +3,9 @@ const browser = await puppeteer.connect({ browserURL: "http://127.0.0.1:9333", d
 const page = (await browser.pages()).find((p) => p.url().startsWith("file://"));
 const result = await page.evaluate(async () => {
   const out = { sources: null, withThumb: 0, error: null, appInfo: null };
-  try { out.appInfo = await window.snagit.appInfo(); } catch (e) { out.error = String(e); }
+  try { out.appInfo = await window.snapshot.appInfo(); } catch (e) { out.error = String(e); }
   try {
-    const list = await window.snagit.captureDesktop();
+    const list = await window.snapshot.captureDesktop();
     out.sources = list.length;
     out.withThumb = list.filter((s) => s.thumbnail).length;
     out.kinds = [...new Set(list.map((s) => s.kind))];

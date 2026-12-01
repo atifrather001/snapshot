@@ -197,7 +197,7 @@ export default function CaptureModal({ open, mode, onClose, onPicked, onSample, 
                       key={t.id}
                       className={`capture-tool${mode === t.id ? " active" : ""}`}
                       onClick={() => {
-                        // All-in-One works like Snagit's crosshair: drag to select any area.
+                        // All-in-One: drag to select any area.
                         if (t.id === "region" || t.id === "all-in-one") { void pickRegion(); }
                         else if (t.id === "scrolling") { void pickScrolling(); }
                         else if (t.id === "window") {

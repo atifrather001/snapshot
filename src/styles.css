@@ -8,10 +8,10 @@
   --blue-soft: #DDE6C6;
   --olive-2: #628D44; /* second gradient stop on nexasecureai.com */
   --navy: #121721;    /* nexasecureai.com primary / dark background */
-  --red: #E80808;
-  --green: #60C447;
+  --red: #E5484D;
+  --green: #2FB344;
   --sky: #8DA446;
-  --yellow: #FBDF1B;
+  --yellow: #FFC21A;
   --window: #F4F6F8;
   --chrome: #FBFCFD;
   --panel: #FFFFFF;
@@ -374,7 +374,7 @@ code, kbd { font-family: "SF Mono", "Cascadia Mono", Menlo, monospace; }
 .thumb-art.review { background: linear-gradient(135deg, #8DA446, #6E8137); }
 .thumb-art.docs { background: linear-gradient(135deg, #6FD07A, #3FA24D); }
 .thumb-art.video { background: linear-gradient(135deg, #3B4654, #1F242B); }
-.thumb-art.bug { background: linear-gradient(135deg, #FF8A7A, #E80808); }
+.thumb-art.bug { background: linear-gradient(135deg, #FF8A7A, #E5484D); }
 .recent-meta { padding: 12px 14px 14px; display: flex; flex-direction: column; gap: 3px; }
 .recent-meta strong { font-size: 12.5px; font-weight: 600; }
 .recent-meta span { font-size: 11px; color: var(--muted); }
@@ -567,7 +567,7 @@ code, kbd { font-family: "SF Mono", "Cascadia Mono", Menlo, monospace; }
 .stage-inner.tool-arrow:not(.hovering), .stage-inner.tool-highlight:not(.hovering) { cursor: crosshair; }
 .stage-inner.tool-text:not(.hovering) { cursor: text; }
 
-/* Snagit-style drop-in: a clicked tool's annotation pops onto the capture. */
+/* Drop-in: a clicked tool's annotation pops onto the capture. */
 .drop-in { transform-box: fill-box; transform-origin: center; animation: drop-in .46s cubic-bezier(.18, 1.35, .4, 1) both; }
 @keyframes drop-in {
   0% { opacity: 0; transform: scale(.35) translateY(-24px); }

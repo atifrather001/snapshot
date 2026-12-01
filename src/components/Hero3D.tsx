@@ -199,7 +199,7 @@ export default function Hero3D({ scroll }: { scroll: number }) {
       g.fillStyle = "#98A2AD";
       g.font = "600 15px Montserrat, sans-serif";
       g.fillText("QUICK STYLES", 22, 30);
-      ["#087ACC", "#60C447", "#E80808", "#FBDF1B", "#199CF4", "#252B33"].forEach((c, i) => {
+      ["#1F7AE0", "#2FB344", "#E5484D", "#FFC21A", "#3A9BF0", "#1E242C"].forEach((c, i) => {
         g.fillStyle = c;
         g.beginPath();
         g.arc(36 + i * 30, 62, 14, 0, Math.PI * 2);

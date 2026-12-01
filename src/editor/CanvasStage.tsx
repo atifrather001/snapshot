@@ -122,7 +122,7 @@ export default function CanvasStage(props: Props) {
       return;
     }
 
-    // Grab a callout's pointer anywhere along it to aim it, like Snagit.
+    // Grab a callout's pointer anywhere along it to aim it.
     if (canManipulate && tool !== "select") {
       const c = tailAt(x, y);
       if (c) {
@@ -256,7 +256,7 @@ export default function CanvasStage(props: Props) {
         if (tool === "highlight") { o.color = defaults.color ?? HIGHLIGHT_YELLOW; o.fill = o.color; o.opacity = defaults.opacity ?? 100; }
         if (tool === "blur") o.blur = defaults.blur ?? 18;
         if (tool === "fill") o.shape = "rect";
-        if (tool === "stamp" || tool === "step") o.color = defaults.color ?? "#087ACC";
+        if (tool === "stamp" || tool === "step") o.color = defaults.color ?? "#1F7AE0";
         if (tool === "stamp") o.stamp = defaults.stamp ?? "check";
         props.onAdd(o);
         if (tool === "callout") props.onEditText(o.id);
@@ -313,7 +313,7 @@ export default function CanvasStage(props: Props) {
 
   const fillSelection = async () => {
     if (!marquee) return;
-    const color = defaults.color ?? "#087ACC";
+    const color = defaults.color ?? "#1F7AE0";
     props.onBake(await bake((g) => { g.fillStyle = color; g.fillRect(marquee.x, marquee.y, marquee.w, marquee.h); }));
   };
 
@@ -462,8 +462,8 @@ export default function CanvasStage(props: Props) {
             {draft && (
               <rect
                 x={draft.x} y={draft.y} width={draft.w} height={draft.h}
-                fill={hexWithAlpha(defaults.color ?? "#087ACC", 0.12)}
-                stroke={defaults.color ?? "#087ACC"}
+                fill={hexWithAlpha(defaults.color ?? "#1F7AE0", 0.12)}
+                stroke={defaults.color ?? "#1F7AE0"}
                 strokeWidth={2}
                 strokeDasharray="6 4"
                 vectorEffect="non-scaling-stroke"
@@ -488,7 +488,7 @@ export default function CanvasStage(props: Props) {
               onPointerDown={(e) => e.stopPropagation()}
             >
               <button onClick={() => { void fillSelection(); }} title="Fill the area with the current colour">
-                <span className="swatch-dot" style={{ background: defaults.color ?? "#087ACC" }} /> Fill
+                <span className="swatch-dot" style={{ background: defaults.color ?? "#1F7AE0" }} /> Fill
               </button>
               <button onClick={() => { void deleteSelection(); }} title="Clear the area (Delete)">Delete</button>
               <button onClick={() => { void liftSelection(true); }} title="Make a movable copy of the area">Duplicate</button>

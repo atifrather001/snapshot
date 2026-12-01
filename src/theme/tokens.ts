@@ -1,21 +1,21 @@
-// Design tokens taken from the shipped Snapshot bundle:
-//  - Assets.car colour "snapshot_product_color" = rgb(8,122,203) => #087ACC
-//  - Starter.snagtheme ThemeColors = #E80808, #60C447, #199CF4, #FBDF1B
-//  - Resources/Fonts (OFL families shipped with the app): Montserrat,
-//    Barlow Condensed, Noto Sans/Serif, Caveat, Cormorant Infant
+// Snapshot design tokens. The UI accent follows NexaSecureAI (olive); the
+// annotation palette is Snapshot's own.
 export const brand = {
-  blue: "#087ACC",
-  blueHover: "#0A6BB0",
-  bluePressed: "#085E9C",
-  blueTint: "#E8F2FB",
-  blueSoft: "#CFE5F7",
+  // Default colour for new arrows, callouts and text: a clear blue that reads
+  // well on most screenshots.
+  blue: "#1F7AE0",
+  blueHover: "#1A68C0",
+  bluePressed: "#1658A3",
+  blueTint: "#E9F2FD",
+  blueSoft: "#CFE2FA",
 } as const;
 
-export const themeColors = ["#E80808", "#60C447", "#199CF4", "#FBDF1B"] as const;
+// NexaSecureAI brand colours (nexasecureai.com), offered as theme swatches.
+export const themeColors = ["#6E8137", "#628D44", "#121721", "#A9BE5E"] as const;
 
 export const quickStyles = [
-  "#FF594B", "#77369A", "#087ACC", "#60C447",
-  "#FBDF1B", "#F58A1F", "#252B33", "#FFFFFF",
+  "#E5484D", "#7B4DD6", "#1F7AE0", "#2FB344",
+  "#FFC21A", "#F2811D", "#1E242C", "#FFFFFF",
 ] as const;
 
 export const ui = {

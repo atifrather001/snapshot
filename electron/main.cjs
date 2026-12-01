@@ -1,4 +1,4 @@
-// Snapshot recreation — Electron main process (macOS + Windows).
+// Snapshot by NexaSecure Cloud and AI — Electron main process (macOS + Windows).
 const { app, BrowserWindow, ipcMain, desktopCapturer, dialog, clipboard, nativeImage, shell, screen, systemPreferences, Tray, Menu, globalShortcut } = require("electron");
 const path = require("node:path");
 const fs = require("node:fs/promises");
@@ -146,8 +146,7 @@ function createWindow() {
     show: false,
     backgroundColor: "#f4f6f8",
     title: "Snapshot",
-    // Snapshot ships separate macOS / Windows chrome variants (SUI Mac/Win close-min
-    // assets): inset traffic lights on macOS, native frame on Windows.
+    // Platform chrome: inset traffic lights on macOS, our own caption buttons on Windows.
     titleBarStyle: isMac ? "hiddenInset" : "hidden",
     trafficLightPosition: isMac ? { x: 14, y: 16 } : undefined,
     frame: false,
@@ -229,7 +228,7 @@ function showAbout() {
 }
 
 ipcMain.handle("about:info", () => ({
-  name: app.getName() === "snapshot-recreation" ? "Snapshot" : app.getName(),
+  name: "Snapshot",
   version: app.getVersion(),
   electron: process.versions.electron,
   chrome: process.versions.chrome,
@@ -486,7 +485,7 @@ if (!app.requestSingleInstanceLock()) {
 } else {
   app.on("second-instance", showMainWindow);
   app.whenReady().then(() => {
-    if (process.platform === "win32") app.setAppUserModelId("com.recreation.snapshot");
+    if (process.platform === "win32") app.setAppUserModelId("com.nexasecure.snapshot");
     buildAppMenu();
     createWindow();
     createTray();

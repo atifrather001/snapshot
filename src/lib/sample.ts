@@ -16,7 +16,7 @@ export function makeSampleCapture(width = 1600, height = 1000): string {
   g.fillRect(250, 0, 1, height);
 
   // Sidebar brand
-  g.fillStyle = "#087ACC";
+  g.fillStyle = "#1F7AE0";
   roundRect(g, 24, 26, 34, 34, 9);
   g.fill();
   g.fillStyle = "#FFFFFF";
@@ -33,13 +33,13 @@ export function makeSampleCapture(width = 1600, height = 1000): string {
       g.fillStyle = "#E8F2FB";
       roundRect(g, 16, y - 20, 218, 36, 8);
       g.fill();
-      g.fillStyle = "#087ACC";
+      g.fillStyle = "#1F7AE0";
     } else {
       g.fillStyle = "#6B7480";
     }
     g.font = "500 13.5px Noto Sans, sans-serif";
     g.fillText(label, 46, y + 3);
-    g.fillStyle = i === 0 ? "#087ACC" : "#AEB7C0";
+    g.fillStyle = i === 0 ? "#1F7AE0" : "#AEB7C0";
     roundRect(g, 26, y - 9, 14, 14, 4);
     g.fill();
   });
@@ -60,7 +60,7 @@ export function makeSampleCapture(width = 1600, height = 1000): string {
   g.fillStyle = "#98A2AD";
   g.font = "400 12.5px Noto Sans, sans-serif";
   g.fillText("Search captures…", width - 358, 39);
-  g.fillStyle = "#087ACC";
+  g.fillStyle = "#1F7AE0";
   roundRect(g, width - 128, 18, 96, 32, 16);
   g.fill();
   g.fillStyle = "#FFFFFF";
@@ -86,7 +86,7 @@ export function makeSampleCapture(width = 1600, height = 1000): string {
     g.fillStyle = "#1F242B";
     g.font = "600 34px Montserrat, sans-serif";
     g.fillText(k.value, x + 24, 182);
-    g.fillStyle = k.delta.startsWith("-") ? "#60C447" : "#087ACC";
+    g.fillStyle = k.delta.startsWith("-") ? "#2FB344" : "#1F7AE0";
     g.font = "600 12.5px Noto Sans, sans-serif";
     g.fillText(k.delta, x + 24, 208);
   });
@@ -117,8 +117,8 @@ export function makeSampleCapture(width = 1600, height = 1000): string {
     const x = 344 + i * 58;
     const h = v * 1.9;
     const grad = g.createLinearGradient(0, 620 - h, 0, 620);
-    grad.addColorStop(0, "#199CF4");
-    grad.addColorStop(1, "#087ACC");
+    grad.addColorStop(0, "#3A9BF0");
+    grad.addColorStop(1, "#1F7AE0");
     g.fillStyle = grad;
     roundRect(g, x, 620 - h, 34, h, 6);
     g.fill();
@@ -139,7 +139,7 @@ export function makeSampleCapture(width = 1600, height = 1000): string {
     g.fillStyle = "#E8F2FB";
     roundRect(g, 1112, y, 44, 44, 8);
     g.fill();
-    g.fillStyle = "#087ACC";
+    g.fillStyle = "#1F7AE0";
     g.font = "600 13px Montserrat, sans-serif";
     g.fillText(String(i + 1), 1128, y + 28);
     g.fillStyle = "#1F242B";
@@ -179,7 +179,7 @@ export function makeSampleCapture(width = 1600, height = 1000): string {
     g.fillStyle = "#F4F6F8";
     g.fillRect(312, y + 16, width - 624, 1);
     row.forEach((cell, i) => {
-      g.fillStyle = i === 2 ? (cell === "Approved" ? "#2F8F3E" : cell === "Draft" ? "#9A6A00" : "#087ACC") : "#3C444D";
+      g.fillStyle = i === 2 ? (cell === "Approved" ? "#2F8F3E" : cell === "Draft" ? "#9A6A00" : "#1F7AE0") : "#3C444D";
       g.font = i === 0 ? "500 12.5px Noto Sans, sans-serif" : "400 12.5px Noto Sans, sans-serif";
       g.fillText(cell, 324 + i * 280, y);
     });

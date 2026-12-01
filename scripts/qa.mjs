@@ -3,7 +3,7 @@
 import puppeteer from "puppeteer-core";
 import { mkdir } from "node:fs/promises";
 
-const OUT = process.argv[2] ?? "/tmp/snagit-qa";
+const OUT = process.argv[2] ?? "/tmp/snapshot-qa";
 const BASE = process.env.BASE ?? "http://127.0.0.1:5178/";
 await mkdir(OUT, { recursive: true });
 

@@ -101,7 +101,7 @@ export default function Home({ platform, onCapture, onOpenEditor, onOpenLibrary,
           <header className="home-top">
             <div className="top-brand">
               <span className="wordmark">Snapshot</span>
-              <span className="version-pill">2027</span>
+              <span className="version-pill">by NexaSecure</span>
             </div>
             <div className="capture-switch">
               {CAPTURE_MODES.slice(0, 4).map((m) => (
@@ -125,7 +125,7 @@ export default function Home({ platform, onCapture, onOpenEditor, onOpenLibrary,
             <section className="hero" ref={heroRef} style={{ ["--p" as string]: progress }}>
               <div className="hero-sticky">
                 <div className="hero-copy">
-                  <span className="eyebrow"><Icon.sparkle size={14} /> Snapshot 2027 · built for macOS & Windows</span>
+                  <span className="eyebrow"><Icon.sparkle size={14} /> Snapshot by NexaSecure · built for macOS & Windows</span>
                   <h1>Capture it.<br />Perfect it.<br /><span className="accent">Share it.</span></h1>
                   <p className="lede">
                     The screen capture and annotation workspace. Grab anything on screen,
@@ -217,8 +217,8 @@ export default function Home({ platform, onCapture, onOpenEditor, onOpenLibrary,
                 <span className="eyebrow"><Icon.layers size={14} /> Quick Styles</span>
                 <h2>Consistent marks, every time</h2>
                 <p>
-                  Snapshot’s own theme ramp — plus the four accent colours shipped in the app’s
-                  theme files — keeps arrows, callouts and step numbers on brand.
+                  A ready-made palette, plus the NexaSecure brand colours, keeps arrows,
+                  callouts and step numbers consistent across every capture.
                 </p>
                 <div className="theme-dots">
                   {themeColors.map((c) => (
@@ -265,9 +265,8 @@ export default function Home({ platform, onCapture, onOpenEditor, onOpenLibrary,
                 </div>
                 <h2>One codebase. Both desktops.</h2>
                 <p>
-                  Snapshot ships separate macOS and Windows chrome — inset traffic lights versus
-                  caption buttons, Mac and Windows cursor art. This recreation switches the same
-                  way, and packages as a <code>.dmg</code> or an <code>.exe</code>.
+                  Snapshot looks at home on both: inset traffic lights on macOS, caption buttons
+                  on Windows. It installs from a <code>.dmg</code> or an <code>.exe</code>.
                 </p>
                 <div className="platform-tags">
                   <span className="tag">Electron 38</span>
@@ -284,7 +283,7 @@ export default function Home({ platform, onCapture, onOpenEditor, onOpenLibrary,
 
             <footer className="home-foot">
               <span className="foot-brand">Snapshot</span>
-              <span>Recreated locally from the shipped app’s own assets and strings. Not affiliated with TechSmith.</span>
+              <span>An app by NexaSecure Cloud and AI. Everything stays on your computer.</span>
             </footer>
           </div>
         </main>

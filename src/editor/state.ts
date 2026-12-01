@@ -32,7 +32,7 @@ export type Action =
 // Tools that drop a ready-made annotation onto the capture when clicked.
 export const DROP_TOOLS: ToolId[] = ["arrow", "line", "text", "highlight", "callout"];
 
-export const HIGHLIGHT_YELLOW = "#FBDF1B";
+export const HIGHLIGHT_YELLOW = "#FFC21A";
 
 /** A default annotation for a drop tool, centred on (cx, cy) in document pixels. */
 export function makeDropObject(tool: ToolId, cx: number, cy: number, doc: { width: number; height: number }, defaults: Partial<SceneObject>): SceneObject {
@@ -56,7 +56,7 @@ export function makeDropObject(tool: ToolId, cx: number, cy: number, doc: { widt
     const w = h * (def.vw / def.vh);
     const o = makeObject("stamp", cx - w / 2, cy - h / 2, w, h, defaults);
     o.stamp = def.id;
-    o.color = defaults.color ?? "#087ACC";
+    o.color = defaults.color ?? "#1F7AE0";
     return o;
   }
   if (tool === "callout") {
@@ -90,7 +90,7 @@ export function makeObject(tool: ToolId, x: number, y: number, w: number, h: num
     id: uid(),
     tool,
     x, y, w, h,
-    color: "#087ACC",
+    color: "#1F7AE0",
     fill: "#FFFFFF",
     strokeWidth: 6,
     opacity: 100,
@@ -115,7 +115,7 @@ export function reducer(state: EditorState, action: Action): EditorState {
       return { ...state, tool: action.tool, selectedId: action.tool === "move" ? state.selectedId : null, editingTextId: null };
     case "add": {
       const doc = { ...state.doc, objects: [...state.doc.objects, action.object] };
-      // Snagit-style tools stay active after drawing, so the next drag draws another.
+      // Drop tools stay active after drawing, so the next drag draws another.
       const tool = DROP_TOOLS.includes(action.object.tool) ? state.tool : "move";
       return { ...withDoc(state, doc), selectedId: action.object.id, tool };
     }

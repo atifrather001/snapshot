@@ -223,7 +223,7 @@ export default function EditorScreen({ doc, platform, onExit, onNewCapture, onTo
     };
   }, [save, copy, state.selectedId]);
 
-  // Snagit-style: clicking Arrow, Text or Highlight drops a ready-made annotation
+  // Clicking Arrow, Line, Text, Highlight or Callout drops a ready-made annotation
   // in the middle of what you can see, selected so you can drag it into place.
   // Middle of the part of the capture you can currently see, in document pixels.
   const visibleCenter = () => {

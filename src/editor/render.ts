@@ -22,7 +22,7 @@ export function roundRectPath(g: CanvasRenderingContext2D, x: number, y: number,
 }
 
 /**
- * Arrow geometry shared by the canvas and the export: a bold, Snagit-style
+ * Arrow geometry shared by the canvas and the export: a bold
  * head that grows with the line thickness, and the shaft stopping inside the
  * head so its round cap never pokes past the point.
  */

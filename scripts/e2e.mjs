@@ -2,7 +2,7 @@
 import puppeteer from "puppeteer-core";
 import { mkdir } from "node:fs/promises";
 
-const OUT = process.argv[2] ?? "/tmp/snagit-e2e";
+const OUT = process.argv[2] ?? "/tmp/snapshot-e2e";
 const BASE = process.env.BASE ?? "http://127.0.0.1:5178/";
 await mkdir(OUT, { recursive: true });
 const browser = await puppeteer.connect({ browserURL: "http://127.0.0.1:9222", defaultViewport: { width: 1440, height: 900 } });

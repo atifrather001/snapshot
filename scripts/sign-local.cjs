@@ -22,7 +22,15 @@ function hasIdentity() {
   }
 }
 
+// macOS ties Screen Recording permission to the bundle id + certificate, so
+// changing either makes every user grant it again. Keep this id fixed.
+const EXPECTED_APP_ID = "com.nexasecure.snapshot";
+
 exports.default = async function afterPack(context) {
+  const appId = context.packager.appInfo.id;
+  if (appId !== EXPECTED_APP_ID) {
+    throw new Error(`appId is "${appId}" but must stay "${EXPECTED_APP_ID}" (changing it resets Screen Recording permission for everyone). Update EXPECTED_APP_ID in scripts/sign-local.cjs only if you really mean to.`);
+  }
   if (context.electronPlatformName !== "darwin") return;
   const appPath = path.join(context.appOutDir, `${context.packager.appInfo.productFilename}.app`);
   if (!hasIdentity()) {

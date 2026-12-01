@@ -28,7 +28,7 @@ export type Action =
   | { type: "load"; doc: EditorDoc };
 
 // Tools that drop a ready-made annotation onto the capture when clicked.
-export const DROP_TOOLS: ToolId[] = ["arrow", "text", "highlight"];
+export const DROP_TOOLS: ToolId[] = ["arrow", "text", "highlight", "callout"];
 
 export const HIGHLIGHT_YELLOW = "#FBDF1B";
 
@@ -45,6 +45,17 @@ export function makeDropObject(tool: ToolId, cx: number, cy: number, doc: { widt
     const h = clamp(w * 0.16, 34, 64);
     const o = makeObject("highlight", cx - w / 2, cy - h / 2, w, h, defaults);
     o.color = defaults.color ?? HIGHLIGHT_YELLOW; o.fill = o.color; o.opacity = defaults.opacity ?? 100;
+    return o;
+  }
+  if (tool === "callout") {
+    const w = clamp(doc.width * 0.2, 200, 340);
+    const h = Math.round(w * 0.42) + 14;
+    const o = makeObject("callout", cx - w / 2, cy - h / 2, w, h, defaults);
+    o.shape = "rounded";
+    o.fill = defaults.fill && defaults.fill !== "transparent" ? defaults.fill : "#FFFFFF";
+    o.strokeWidth = Math.min(o.strokeWidth, 4);
+    o.text = "Text";
+    o.fontSize = 28;
     return o;
   }
   // text
@@ -140,7 +151,7 @@ export const TOOL_META: { id: ToolId; label: string; hint: string; group: number
   { id: "arrow", label: "Arrow", hint: "A", group: 1, desc: "Drag to draw an arrow that points at something" },
   { id: "line", label: "Line", hint: "L", group: 1, desc: "Drag to draw a straight line" },
   { id: "shape", label: "Shape", hint: "R", group: 1, desc: "Drag to draw a rectangle or outline" },
-  { id: "callout", label: "Callout", hint: "C", group: 1, desc: "Add a speech-bubble callout" },
+  { id: "callout", label: "Callout", hint: "C", group: 1, desc: "Click to add a speech bubble, then type in it" },
   { id: "text", label: "Text box", hint: "T", group: 1, desc: "Click to add a text box, then type" },
   { id: "step", label: "Step", hint: "N", group: 1, desc: "Drop numbered step markers" },
   { id: "blur", label: "Blur", hint: "B", group: 2, desc: "Hide sensitive details" },

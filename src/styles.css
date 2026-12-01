@@ -577,6 +577,7 @@ code, kbd { font-family: "SF Mono", "Cascadia Mono", Menlo, monospace; }
   100% { opacity: 1; box-shadow: 0 0 0 0 rgba(8,122,204,0); }
 }
 @media (prefers-reduced-motion: reduce) { .drop-in, .selection.pop, .text-editor.pop { animation: none; } }
+.text-editor.in-callout { border: 1.5px dashed rgba(8,122,204,.55); min-height: 0; }
 .text-editor {
   position: absolute; background: rgba(255,255,255,.06); border: 1.5px dashed var(--blue);
   border-radius: 3px; outline: 0; padding: 2px 4px; resize: none; overflow: hidden;

@@ -126,10 +126,16 @@ export async function renderComposite(doc: EditorDoc, objects = doc.objects): Pr
         if (o.text) {
           g.globalCompositeOperation = "source-over";
           g.fillStyle = o.color;
-          g.font = `600 ${Math.max(12, Math.min(h * 0.34, 34))}px ${o.fontFamily || "Noto Sans"}`;
           g.textAlign = "center";
           g.textBaseline = "middle";
-          g.fillText(o.text, x + w / 2, y + h / 2 - 4);
+          if (o.tool === "callout") {
+            const L = calloutLayout(o);
+            g.font = `600 ${L.fontSize}px ${o.fontFamily || "Noto Sans"}`;
+            L.lines.forEach((line, i) => g.fillText(line, L.cx, L.cy + (i - (L.lines.length - 1) / 2) * L.lineH));
+          } else {
+            g.font = `600 ${Math.max(12, Math.min(h * 0.34, 34))}px ${o.fontFamily || "Noto Sans"}`;
+            g.fillText(o.text, x + w / 2, y + h / 2 - 4);
+          }
         }
         break;
       }
@@ -225,6 +231,18 @@ export async function renderComposite(doc: EditorDoc, objects = doc.objects): Pr
   }
 
   return canvas.toDataURL("image/png");
+}
+
+export const CALLOUT_TAIL = 14;
+
+/** Where a callout's text sits: font size, lines and the bubble body box. */
+export function calloutLayout(o: SceneObject) {
+  const x = Math.min(o.x, o.x + o.w), y = Math.min(o.y, o.y + o.h);
+  const w = Math.abs(o.w), bodyH = Math.max(12, Math.abs(o.h) - CALLOUT_TAIL);
+  const fontSize = o.fontSize ?? Math.max(12, Math.min(bodyH * 0.34, 34));
+  const lines = (o.text ?? "").split("\n");
+  const lineH = fontSize * 1.25;
+  return { x, y, w, bodyH, fontSize, lines, lineH, cx: x + w / 2, cy: y + bodyH / 2 };
 }
 
 export function hexWithAlpha(hex: string, alpha: number) {

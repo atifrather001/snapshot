@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { EditorDoc, SceneObject, ToolId } from "../lib/types";
 import { DROP_TOOLS, HIGHLIGHT_YELLOW, makeObject } from "./state";
-import { hexWithAlpha } from "./render";
+import { calloutLayout, hexWithAlpha } from "./render";
 
 interface Props {
   doc: EditorDoc;
@@ -43,6 +43,7 @@ export default function CanvasStage(props: Props) {
   const stageRef = useRef<HTMLDivElement>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
   const [hoverId, setHoverId] = useState<string | null>(null);
+  const lastDown = useRef<{ t: number; id: string | null }>({ t: 0, id: null });
 
   const toDoc = useCallback((cx: number, cy: number) => {
     const r = stageRef.current!.getBoundingClientRect();
@@ -77,6 +78,18 @@ export default function CanvasStage(props: Props) {
     // inline text editor the moment it is created).
     e.preventDefault();
     const { x, y } = toDoc(e.clientX, e.clientY);
+
+    // Double-click a text box or callout to edit its text. (pointerdown is
+    // preventDefault-ed above, which also swallows the browser's dblclick.)
+    const now = performance.now();
+    const hitNow = canManipulate ? hitTest(x, y) : null;
+    const prev = lastDown.current;
+    lastDown.current = { t: now, id: hitNow?.id ?? null };
+    if (hitNow && prev.id === hitNow.id && now - prev.t < 400 && (hitNow.tool === "text" || hitNow.tool === "callout")) {
+      props.onSelect(hitNow.id);
+      props.onEditText(hitNow.id);
+      return;
+    }
 
     if (DROP_TOOLS.includes(tool)) {
       const hit = hitTest(x, y);
@@ -156,11 +169,12 @@ export default function CanvasStage(props: Props) {
       if (box.w > 8 || box.h > 8) {
         const o = makeObject(tool, box.x, box.y, box.w, box.h, defaults);
         if (tool === "shape") { o.shape = defaults.shape ?? "rounded"; o.fill = defaults.fill ?? "#FFFFFF"; }
-        if (tool === "callout") { o.shape = "rounded"; o.fill = defaults.fill ?? "#FFFFFF"; }
+        if (tool === "callout") { o.shape = "rounded"; o.fill = defaults.fill && defaults.fill !== "transparent" ? defaults.fill : "#FFFFFF"; o.text = ""; o.fontSize = 28; }
         if (tool === "highlight") { o.color = defaults.color ?? HIGHLIGHT_YELLOW; o.fill = o.color; o.opacity = defaults.opacity ?? 100; }
         if (tool === "blur") o.blur = defaults.blur ?? 18;
         if (tool === "stamp" || tool === "step") o.color = defaults.color ?? "#087ACC";
         props.onAdd(o);
+        if (tool === "callout") props.onEditText(o.id);
       }
     }
     setDrag(null);
@@ -210,6 +224,7 @@ export default function CanvasStage(props: Props) {
           onPointerMove={onPointerMove}
           onPointerUp={finishDrag}
           onPointerLeave={() => setHoverId(null)}
+
         >
           {doc.image ? (
             <img className="stage-image" src={doc.image} alt="" draggable={false} />
@@ -261,15 +276,16 @@ export default function CanvasStage(props: Props) {
               </pattern>
             </defs>
 
-            {doc.objects.filter((o) => o.id !== editingTextId).map((o) => (
+            {doc.objects.filter((o) => !(o.tool === "text" && o.id === editingTextId)).map((o) => (
               <ObjectShape
                 key={o.id}
+                hideText={o.id === editingTextId}
                 dropped={droppedId === o.id}
                 o={o}
                 doc={doc}
                 hovered={hoverId === o.id}
                 onPointerDown={(e) => onObjectPointerDown(e, o)}
-                onDoubleClick={() => { if (o.tool === "text") { props.onSelect(o.id); props.onEditText(o.id); } }}
+                onDoubleClick={() => {}}
               />
             ))}
 
@@ -308,29 +324,40 @@ export default function CanvasStage(props: Props) {
             </div>
           )}
 
-          {editing && (
-            <textarea
-              className={`text-editor${droppedId === editing.id ? " pop" : ""}`}
-              ref={(el) => { if (el && document.activeElement !== el) { el.focus(); el.select(); } }}
-              value={editing.text ?? ""}
-              style={{
-                left: editing.x,
-                top: editing.y,
-                width: Math.max(160, editing.w),
-                color: editing.color,
-                fontSize: editing.fontSize ?? 34,
-                fontFamily: `"${editing.fontFamily ?? "Noto Sans"}", sans-serif`,
-                lineHeight: 1.3,
-              }}
-              onChange={(ev) => props.onUpdate(editing.id, { text: ev.target.value }, false)}
-              onBlur={() => { props.onUpdate(editing.id, {}, true); props.onEditText(null); }}
-              onKeyDown={(ev) => {
-                if (ev.key === "Escape") props.onEditText(null);
-                if (ev.key === "Enter" && !ev.shiftKey) { ev.preventDefault(); props.onEditText(null); }
-                ev.stopPropagation();
-              }}
-            />
-          )}
+          {editing && (() => {
+            const isCallout = editing.tool === "callout";
+            const L = isCallout ? calloutLayout(editing) : null;
+            const lineCount = Math.max(1, (editing.text ?? "").split("\n").length);
+            const style: React.CSSProperties = L
+              ? {
+                  left: L.x + 8, top: L.y + 6, width: Math.max(40, L.w - 16), height: Math.max(24, L.bodyH - 12),
+                  paddingTop: Math.max(0, (L.bodyH - 12 - lineCount * L.lineH) / 2), paddingBottom: 0,
+                  textAlign: "center", lineHeight: `${L.lineH}px`, fontSize: L.fontSize,
+                  color: editing.color, background: "transparent",
+                  fontFamily: `"${editing.fontFamily ?? "Noto Sans"}", sans-serif`,
+                }
+              : {
+                  left: editing.x, top: editing.y, width: Math.max(160, editing.w),
+                  color: editing.color, fontSize: editing.fontSize ?? 34,
+                  fontFamily: `"${editing.fontFamily ?? "Noto Sans"}", sans-serif`, lineHeight: 1.3,
+                };
+            return (
+              <textarea
+                className={`text-editor${isCallout ? " in-callout" : ""}${droppedId === editing.id ? " pop" : ""}`}
+                ref={(el) => { if (el && document.activeElement !== el) { el.focus(); el.select(); } }}
+                value={editing.text ?? ""}
+                placeholder={isCallout ? "Type here" : undefined}
+                style={style}
+                onChange={(ev) => props.onUpdate(editing.id, { text: ev.target.value }, false)}
+                onBlur={() => { props.onUpdate(editing.id, {}, true); props.onEditText(null); }}
+                onKeyDown={(ev) => {
+                  if (ev.key === "Escape") props.onEditText(null);
+                  if (ev.key === "Enter" && !ev.shiftKey) { ev.preventDefault(); props.onEditText(null); }
+                  ev.stopPropagation();
+                }}
+              />
+            );
+          })()}
         </div>
       </div>
     </div>
@@ -343,7 +370,7 @@ function normalize(d: { x: number; y: number; w: number; h: number }): Box {
 
 // Newly dropped annotations pop in; everything else renders as is.
 function ObjectShape(props: {
-  o: SceneObject; doc: EditorDoc; hovered: boolean; dropped: boolean;
+  o: SceneObject; doc: EditorDoc; hovered: boolean; dropped: boolean; hideText: boolean;
   onPointerDown(e: React.PointerEvent): void; onDoubleClick(): void;
 }) {
   const shape = <ObjectShapeInner {...props} />;
@@ -351,9 +378,9 @@ function ObjectShape(props: {
 }
 
 function ObjectShapeInner({
-  o, doc, hovered, onPointerDown, onDoubleClick,
+  o, doc, hovered, hideText, onPointerDown, onDoubleClick,
 }: {
-  o: SceneObject; doc: EditorDoc; hovered: boolean;
+  o: SceneObject; doc: EditorDoc; hovered: boolean; hideText: boolean;
   onPointerDown(e: React.PointerEvent): void; onDoubleClick(): void;
 }) {
   const b = boxOf(o);
@@ -407,9 +434,23 @@ function ObjectShapeInner({
               fill={fill} stroke={stroke} strokeWidth={sw}
             />
           )}
-          {o.text && (
+          {o.text && !hideText && o.tool === "callout" && (() => {
+            const L = calloutLayout(o);
+            return L.lines.map((line, i) => (
+              <text
+                key={i}
+                x={L.cx} y={L.cy + (i - (L.lines.length - 1) / 2) * L.lineH}
+                textAnchor="middle" dominantBaseline="middle"
+                fill={o.color} fontFamily={o.fontFamily ?? "Noto Sans"}
+                fontWeight={600} fontSize={L.fontSize}
+              >
+                {line || " "}
+              </text>
+            ));
+          })()}
+          {o.text && !hideText && o.tool !== "callout" && (
             <text
-              x={b.x + b.w / 2} y={b.y + (b.h - (o.tool === "callout" ? 14 : 0)) / 2}
+              x={b.x + b.w / 2} y={b.y + b.h / 2}
               textAnchor="middle" dominantBaseline="middle"
               fill={o.color} fontFamily={o.fontFamily ?? "Noto Sans"}
               fontWeight={600} fontSize={Math.min(b.h * 0.34, 34)}

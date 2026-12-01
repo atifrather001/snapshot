@@ -30,7 +30,7 @@ export default function Inspector(props: Props) {
   const showFill = ["shape", "callout", "fill", "text"].includes(selected?.tool ?? tool);
   const showShape = (selected?.tool ?? tool) === "shape";
   const showBlur = (selected?.tool ?? tool) === "blur";
-  const showText = (selected?.tool ?? tool) === "text";
+  const showText = ["text", "callout"].includes(selected?.tool ?? tool);
   const showCrop = tool === "crop" || cropActive;
   const showResize = tool === "resize";
 

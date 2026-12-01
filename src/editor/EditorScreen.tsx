@@ -242,7 +242,7 @@ export default function EditorScreen({ doc, platform, onExit, onNewCapture, onTo
     const n = state.doc.objects.filter((o) => o.tool === id).length % 6;
     const object = makeDropObject(id, cx + n * 28, cy + n * 28, state.doc, defaultsFor(id));
     dispatch({ type: "drop", object });
-    if (id === "text") dispatch({ type: "editText", id: object.id });
+    if (id === "text" || id === "callout") dispatch({ type: "editText", id: object.id });
   };
 
   const [railTip, setRailTip] = useState<{ id: ToolId; left: number; top: number } | null>(null);

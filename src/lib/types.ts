@@ -1,7 +1,9 @@
 export type ToolId =
   | "move" | "arrow" | "line" | "shape" | "callout" | "text" | "blur"
   | "highlight" | "stamp" | "step" | "crop" | "resize" | "cutout"
-  | "spotlight" | "magnify" | "eraser" | "fill";
+  | "spotlight" | "magnify" | "eraser" | "fill"
+  | "select" // marquee selection of the capture's pixels
+  | "patch"; // a piece of the capture lifted out by the Selection tool (moved or copied)
 
 export type ShapeKind = "rect" | "rounded" | "ellipse" | "triangle";
 
@@ -25,6 +27,9 @@ export interface SceneObject {
   shape?: ShapeKind;
   blur?: number;
   stamp?: string;
+  tx?: number; // callout tail tip, document pixels
+  ty?: number;
+  src?: string; // patch image (data URL)
 }
 
 export interface EditorDoc {

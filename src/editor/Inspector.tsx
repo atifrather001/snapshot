@@ -171,7 +171,7 @@ function labelFor(t: ToolId) {
     move: "Move", arrow: "Arrow", line: "Line", shape: "Shape", callout: "Callout",
     text: "Text", blur: "Blur", highlight: "Highlight", stamp: "Stamp", step: "Step",
     crop: "Crop", resize: "Resize", cutout: "Cut Out", spotlight: "Spotlight",
-    magnify: "Magnify", eraser: "Eraser", fill: "Fill",
+    magnify: "Magnify", eraser: "Eraser", fill: "Fill", select: "Selection", patch: "Selection",
   };
   return map[t];
 }

@@ -63,6 +63,12 @@ export async function renderComposite(doc: EditorDoc, objects = doc.objects): Pr
     }
 
     switch (o.tool) {
+      case "patch": {
+        if (o.src) {
+          try { g.drawImage(await loadImage(o.src), x, y, w, h); } catch { /* skip */ }
+        }
+        break;
+      }
       case "arrow": {
         const x1 = o.x, y1 = o.y, x2 = o.x + o.w, y2 = o.y + o.h;
         const angle = Math.atan2(y2 - y1, x2 - x1);
@@ -96,15 +102,25 @@ export async function renderComposite(doc: EditorDoc, objects = doc.objects): Pr
         g.lineWidth = o.tool === "highlight" || o.tool === "fill" ? 0 : o.strokeWidth;
         if (o.tool === "highlight") g.globalCompositeOperation = "multiply";
         if (o.tool === "callout") {
-          roundRectPath(g, x, y, w, Math.max(12, h - 14), o.shape === "rect" ? 4 : 12);
+          roundRectPath(g, x, y, w, h, o.shape === "rect" ? 4 : 12);
           g.fill();
           if (o.strokeWidth) g.stroke();
-          g.beginPath();
-          g.moveTo(x + w * 0.16, y + h - 14);
-          g.lineTo(x + w * 0.1, y + h);
-          g.lineTo(x + w * 0.34, y + h - 14);
-          g.closePath();
-          g.fill();
+          const tail = calloutTail(o);
+          if (tail) {
+            g.shadowColor = "transparent";
+            g.beginPath();
+            tail.patch.forEach((p, i) => (i ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y)));
+            g.closePath();
+            g.fill();
+            if (o.strokeWidth) {
+              g.lineJoin = "round";
+              g.beginPath();
+              g.moveTo(tail.b1.x, tail.b1.y);
+              g.lineTo(tail.tip.x, tail.tip.y);
+              g.lineTo(tail.b2.x, tail.b2.y);
+              g.stroke();
+            }
+          }
         } else if (o.shape === "ellipse") {
           g.beginPath();
           g.ellipse(x + w / 2, y + h / 2, w / 2, h / 2, 0, 0, Math.PI * 2);
@@ -233,16 +249,56 @@ export async function renderComposite(doc: EditorDoc, objects = doc.objects): Pr
   return canvas.toDataURL("image/png");
 }
 
-export const CALLOUT_TAIL = 14;
-
 /** Where a callout's text sits: font size, lines and the bubble body box. */
 export function calloutLayout(o: SceneObject) {
   const x = Math.min(o.x, o.x + o.w), y = Math.min(o.y, o.y + o.h);
-  const w = Math.abs(o.w), bodyH = Math.max(12, Math.abs(o.h) - CALLOUT_TAIL);
+  const w = Math.abs(o.w), bodyH = Math.max(12, Math.abs(o.h));
   const fontSize = o.fontSize ?? Math.max(12, Math.min(bodyH * 0.34, 34));
   const lines = (o.text ?? "").split("\n");
   const lineH = fontSize * 1.25;
   return { x, y, w, bodyH, fontSize, lines, lineH, cx: x + w / 2, cy: y + bodyH / 2 };
+}
+
+type Pt = { x: number; y: number };
+
+/** The callout tail tip, defaulting to below-left of the bubble. */
+export function calloutTip(o: SceneObject): Pt {
+  const x = Math.min(o.x, o.x + o.w), y = Math.min(o.y, o.y + o.h);
+  const w = Math.abs(o.w), h = Math.abs(o.h);
+  return { x: o.tx ?? x + w * 0.18, y: o.ty ?? y + h + Math.max(46, h * 0.55) };
+}
+
+/**
+ * Callout tail geometry: the tip, the two base points on the side of the bubble
+ * that faces the tip, and a fill patch that hides the bubble's outline where
+ * the tail joins it. Returns null when the tip is inside the bubble.
+ */
+export function calloutTail(o: SceneObject) {
+  const x = Math.min(o.x, o.x + o.w), y = Math.min(o.y, o.y + o.h);
+  const w = Math.abs(o.w), h = Math.abs(o.h);
+  const tip = calloutTip(o);
+  if (tip.x > x && tip.x < x + w && tip.y > y && tip.y < y + h) return null;
+  const cx = x + w / 2, cy = y + h / 2;
+  const nx = (tip.x - cx) / (w / 2), ny = (tip.y - cy) / (h / 2);
+  const r = 12;
+  const inset = Math.max(2, o.strokeWidth);
+  let b1: Pt, b2: Pt, in1: Pt, in2: Pt;
+  if (Math.abs(ny) >= Math.abs(nx)) {
+    const bw = Math.max(16, Math.min(46, w * 0.24));
+    const bx = Math.max(x + r + bw / 2, Math.min(x + w - r - bw / 2, tip.x));
+    const sy = ny > 0 ? y + h : y;
+    const d = ny > 0 ? -inset : inset;
+    b1 = { x: bx - bw / 2, y: sy }; b2 = { x: bx + bw / 2, y: sy };
+    in1 = { x: b1.x, y: sy + d }; in2 = { x: b2.x, y: sy + d };
+  } else {
+    const bh = Math.max(16, Math.min(46, h * 0.34));
+    const by = Math.max(y + r + bh / 2, Math.min(y + h - r - bh / 2, tip.y));
+    const sx = nx > 0 ? x + w : x;
+    const d = nx > 0 ? -inset : inset;
+    b1 = { x: sx, y: by - bh / 2 }; b2 = { x: sx, y: by + bh / 2 };
+    in1 = { x: sx + d, y: b1.y }; in2 = { x: sx + d, y: b2.y };
+  }
+  return { tip, b1, b2, patch: [in1, b1, tip, b2, in2] };
 }
 
 export function hexWithAlpha(hex: string, alpha: number) {

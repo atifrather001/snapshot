@@ -13,7 +13,7 @@ const TOOL_ICONS: Record<ToolId, (p: { size?: number }) => ReactElement> = {
   move: Icon.move, arrow: Icon.arrow, line: Icon.line, shape: Icon.shape, callout: Icon.callout,
   text: Icon.text, blur: Icon.blur, highlight: Icon.highlight, stamp: Icon.stamp, step: Icon.step,
   crop: Icon.crop, resize: Icon.resize, cutout: Icon.cutout, spotlight: Icon.spotlight,
-  magnify: Icon.magnify, eraser: Icon.eraser, fill: Icon.fill,
+  magnify: Icon.magnify, eraser: Icon.eraser, fill: Icon.fill, select: Icon.select, patch: Icon.select,
 };
 
 interface Props {
@@ -375,12 +375,16 @@ export default function EditorScreen({ doc, platform, onExit, onNewCapture, onTo
             onUpdate={(id, patch, commit) => dispatch({ type: "update", id, patch, commit })}
             onDelete={(id) => dispatch({ type: "delete", id })}
             onEditText={(id) => dispatch({ type: "editText", id })}
+            onBake={(image, add) => dispatch({ type: "bake", image, add })}
+            onToast={toast}
             defaults={defaultsFor(state.tool)}
           />
           <footer className="statusbar">
             <span className="status-hint">
               {state.tool === "move"
                 ? "Drag annotations to move · corner handles resize"
+                : state.tool === "select"
+                  ? "Selection — drag over the capture, then Fill, Delete, Duplicate or Copy · drag inside to move it"
                 : DROP_TOOLS.includes(state.tool)
                   ? `${TOOL_META.find((t) => t.id === state.tool)?.label} — drag it into place · drag on empty space to draw another`
                   : `${TOOL_META.find((t) => t.id === state.tool)?.label} — drag on the canvas`}

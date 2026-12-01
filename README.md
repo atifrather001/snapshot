@@ -33,8 +33,8 @@ npm run desktop    # build + launch the Electron app
 Package for both desktops (both can be built from a Mac; Windows installers are cross-built):
 
 ```bash
-npm run dist:mac   # release/Snapshot-1.4.0-{arm64,x64}.dmg + .zip
-npm run dist:win   # release/Snapshot-Setup-1.4.0-x64.exe (installer) + Snapshot-Portable-1.4.0-x64.exe
+npm run dist:mac   # release/Snapshot-1.5.0-{arm64,x64}.dmg + .zip
+npm run dist:win   # release/Snapshot-Setup-1.5.0-x64.exe (installer) + Snapshot-Portable-1.5.0-x64.exe
 npm run dist:all   # both
 ```
 
@@ -42,7 +42,7 @@ npm run dist:all   # both
   ad-hoc signed, not notarized, so the first launch needs right-click → Open (or System Settings → Privacy &
   Security → Open Anyway). The first capture asks for Screen Recording permission; after granting it, quit
   and reopen Snapshot. Each rebuild changes the ad-hoc signature, so macOS may ask again after reinstalling.
-* **Windows**: run `Snapshot-Setup-1.4.0-x64.exe`. It is unsigned, so SmartScreen shows "Windows protected your
+* **Windows**: run `Snapshot-Setup-1.5.0-x64.exe`. It is unsigned, so SmartScreen shows "Windows protected your
   PC" → More info → Run anyway. To build on a Windows PC instead: install Node 20+, copy the project
   (without `node_modules`/`release`), then `npm install` and `npm run dist:win`.
 * For signed, warning-free installers, add an Apple Developer ID (+ notarization) and a Windows code-signing

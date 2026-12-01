@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { EditorDoc, SceneObject, ToolId } from "../lib/types";
 import { DROP_TOOLS, HIGHLIGHT_YELLOW, makeObject } from "./state";
-import { calloutLayout, hexWithAlpha } from "./render";
+import { calloutLayout, calloutTail, calloutTip, hexWithAlpha, loadImage } from "./render";
 
 interface Props {
   doc: EditorDoc;
@@ -15,12 +15,17 @@ interface Props {
   onUpdate(id: string, patch: Partial<SceneObject>, commit?: boolean): void;
   onDelete(id: string): void;
   onEditText(id: string | null): void;
+  /** Replace the capture's pixels (Selection tool), optionally adding a lifted patch, as one undo step. */
+  onBake(image: string, add?: SceneObject): void;
+  onToast(message: string): void;
   defaults: Partial<SceneObject>;
 }
 
 type Drag =
   | { kind: "create"; sx: number; sy: number; x: number; y: number; w: number; h: number }
-  | { kind: "move"; id: string; sx: number; sy: number; ox: number; oy: number }
+  | { kind: "move"; id: string; sx: number; sy: number; ox: number; oy: number; otx?: number; oty?: number }
+  | { kind: "tail"; id: string }
+  | { kind: "marquee"; sx: number; sy: number; x: number; y: number; w: number; h: number }
   | { kind: "resize"; id: string; corner: "nw" | "ne" | "sw" | "se"; sx: number; sy: number; box: Box }
   | { kind: "end"; id: string; which: "start" | "end"; ox: number; oy: number; ow: number; oh: number }
   | { kind: "erase" };
@@ -39,7 +44,10 @@ const boxOf = (o: SceneObject): Box => ({
 export default function CanvasStage(props: Props) {
   const { doc, tool, zoom, selectedId, editingTextId, droppedId, defaults } = props;
   // With Arrow, Text or Highlight active you can still grab and move what is already there.
-  const canManipulate = tool === "move" || DROP_TOOLS.includes(tool);
+  const canManipulate = tool === "move" || tool === "select" || DROP_TOOLS.includes(tool);
+  // Selection tool: the marquee over the capture's pixels, in document pixels.
+  const [marquee, setMarquee] = useState<Box | null>(null);
+  useEffect(() => { if (tool !== "select") setMarquee(null); }, [tool]);
   const stageRef = useRef<HTMLDivElement>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
   const [hoverId, setHoverId] = useState<string | null>(null);
@@ -67,6 +75,9 @@ export default function CanvasStage(props: Props) {
     return null;
   }, [doc.objects]);
 
+  const startMove = (o: SceneObject, x: number, y: number) =>
+    setDrag({ kind: "move", id: o.id, sx: x, sy: y, ox: o.x, oy: o.y, otx: o.tx, oty: o.ty });
+
   const eraseAt = (x: number, y: number) => {
     const hit = hitTest(x, y);
     if (hit) props.onDelete(hit.id);
@@ -91,11 +102,31 @@ export default function CanvasStage(props: Props) {
       return;
     }
 
+    if (tool === "select") {
+      // Lifted patches can be moved again; inside the marquee lifts the pixels.
+      const hit = [...doc.objects].reverse().find((o) => {
+        if (o.tool !== "patch") return false;
+        const b = boxOf(o);
+        return x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h;
+      });
+      if (hit && !(marquee && x >= marquee.x && x <= marquee.x + marquee.w && y >= marquee.y && y <= marquee.y + marquee.h)) {
+        setMarquee(null); props.onSelect(hit.id); startMove(hit, x, y); return;
+      }
+      if (marquee && x >= marquee.x && x <= marquee.x + marquee.w && y >= marquee.y && y <= marquee.y + marquee.h) {
+        void liftSelection(false, x, y);
+        return;
+      }
+      props.onSelect(null);
+      setMarquee(null);
+      setDrag({ kind: "marquee", sx: x, sy: y, x, y, w: 0, h: 0 });
+      return;
+    }
+
     if (DROP_TOOLS.includes(tool)) {
       const hit = hitTest(x, y);
       if (hit) {
         props.onSelect(hit.id);
-        setDrag({ kind: "move", id: hit.id, sx: x, sy: y, ox: hit.x, oy: hit.y });
+        startMove(hit, x, y);
         return;
       }
       props.onSelect(null);
@@ -116,7 +147,7 @@ export default function CanvasStage(props: Props) {
       const hit = hitTest(x, y);
       if (hit) {
         props.onSelect(hit.id);
-        setDrag({ kind: "move", id: hit.id, sx: x, sy: y, ox: hit.x, oy: hit.y });
+        startMove(hit, x, y);
       } else props.onSelect(null);
       return;
     }
@@ -135,8 +166,18 @@ export default function CanvasStage(props: Props) {
       case "create":
         setDrag({ ...drag, w: x - drag.sx, h: y - drag.sy });
         break;
-      case "move":
-        props.onUpdate(drag.id, { x: drag.ox + (x - drag.sx), y: drag.oy + (y - drag.sy) }, false);
+      case "move": {
+        const dx = x - drag.sx, dy = y - drag.sy;
+        const patch: Partial<SceneObject> = { x: drag.ox + dx, y: drag.oy + dy };
+        if (drag.otx !== undefined && drag.oty !== undefined) { patch.tx = drag.otx + dx; patch.ty = drag.oty + dy; }
+        props.onUpdate(drag.id, patch, false);
+        break;
+      }
+      case "tail":
+        props.onUpdate(drag.id, { tx: x, ty: y }, false);
+        break;
+      case "marquee":
+        setDrag({ ...drag, w: x - drag.sx, h: y - drag.sy });
         break;
       case "resize": {
         const b = drag.box;
@@ -159,15 +200,21 @@ export default function CanvasStage(props: Props) {
   };
 
   const finishDrag = () => {
-    if (drag?.kind === "move" || drag?.kind === "resize" || drag?.kind === "end") {
+    if (drag?.kind === "move" || drag?.kind === "resize" || drag?.kind === "end" || drag?.kind === "tail") {
       // Commit the gesture so undo/redo has a single history entry.
       const live = doc.objects.find((o) => o.id === drag.id);
-      if (live) props.onUpdate(drag.id, { x: live.x, y: live.y, w: live.w, h: live.h }, true);
+      if (live) props.onUpdate(drag.id, { x: live.x, y: live.y, w: live.w, h: live.h, tx: live.tx, ty: live.ty }, true);
+    }
+    if (drag?.kind === "marquee") {
+      const b = clampBox(normalize(drag));
+      setMarquee(b.w >= 4 && b.h >= 4 ? b : null);
     }
     if (drag?.kind === "create") {
       const box = normalize(drag);
       if (box.w > 8 || box.h > 8) {
-        const o = makeObject(tool, box.x, box.y, box.w, box.h, defaults);
+        const o = tool === "arrow" || tool === "line"
+          ? makeObject(tool, drag.sx, drag.sy, drag.w, drag.h, defaults)
+          : makeObject(tool, box.x, box.y, box.w, box.h, defaults);
         if (tool === "shape") { o.shape = defaults.shape ?? "rounded"; o.fill = defaults.fill ?? "#FFFFFF"; }
         if (tool === "callout") { o.shape = "rounded"; o.fill = defaults.fill && defaults.fill !== "transparent" ? defaults.fill : "#FFFFFF"; o.text = ""; o.fontSize = 28; }
         if (tool === "highlight") { o.color = defaults.color ?? HIGHLIGHT_YELLOW; o.fill = o.color; o.opacity = defaults.opacity ?? 100; }
@@ -191,8 +238,90 @@ export default function CanvasStage(props: Props) {
     e.stopPropagation();
     const { x, y } = toDoc(e.clientX, e.clientY);
     props.onSelect(o.id);
-    setDrag({ kind: "move", id: o.id, sx: x, sy: y, ox: o.x, oy: o.y });
+    startMove(o, x, y);
   };
+
+  const startTail = (e: React.PointerEvent) => {
+    e.stopPropagation();
+    e.preventDefault();
+    if (!selected) return;
+    setDrag({ kind: "tail", id: selected.id });
+  };
+
+  // ---- Selection tool ------------------------------------------------------
+  const clampBox = (b: Box): Box => {
+    const x = Math.max(0, Math.round(b.x)), y = Math.max(0, Math.round(b.y));
+    return { x, y, w: Math.max(0, Math.min(doc.width, Math.round(b.x + b.w)) - x), h: Math.max(0, Math.min(doc.height, Math.round(b.y + b.h)) - y) };
+  };
+
+  /** Draw the capture into a canvas, let `op` change it, return the new image. */
+  const bake = async (op: (g: CanvasRenderingContext2D) => void) => {
+    const c = document.createElement("canvas");
+    c.width = doc.width; c.height = doc.height;
+    const g = c.getContext("2d")!;
+    if (doc.image) g.drawImage(await loadImage(doc.image), 0, 0, doc.width, doc.height);
+    op(g);
+    return c.toDataURL("image/png");
+  };
+
+  const cropSelection = async (b: Box) => {
+    const c = document.createElement("canvas");
+    c.width = b.w; c.height = b.h;
+    if (doc.image) c.getContext("2d")!.drawImage(await loadImage(doc.image), b.x, b.y, b.w, b.h, 0, 0, b.w, b.h);
+    return c.toDataURL("image/png");
+  };
+
+  const fillSelection = async () => {
+    if (!marquee) return;
+    const color = defaults.color ?? "#087ACC";
+    props.onBake(await bake((g) => { g.fillStyle = color; g.fillRect(marquee.x, marquee.y, marquee.w, marquee.h); }));
+  };
+
+  const deleteSelection = async () => {
+    if (!marquee) return;
+    props.onBake(await bake((g) => g.clearRect(marquee.x, marquee.y, marquee.w, marquee.h)));
+    setMarquee(null);
+  };
+
+  /** Lift the selected pixels into a movable patch. Cut leaves a hole; copy keeps the original. */
+  const liftSelection = async (copy: boolean, grabX?: number, grabY?: number) => {
+    if (!marquee || !doc.image) return;
+    const b = marquee;
+    const src = await cropSelection(b);
+    const offset = copy ? 24 : 0;
+    const o = makeObject("patch", b.x + offset, b.y + offset, b.w, b.h, {});
+    o.src = src; o.strokeWidth = 0;
+    const image = copy ? doc.image ?? "" : await bake((g) => g.clearRect(b.x, b.y, b.w, b.h));
+    props.onBake(image, o);
+    setMarquee(null);
+    if (grabX !== undefined && grabY !== undefined) setDrag({ kind: "move", id: o.id, sx: grabX, sy: grabY, ox: o.x, oy: o.y });
+  };
+
+  const copySelection = async () => {
+    if (!marquee) return;
+    const url = await cropSelection(marquee);
+    try {
+      if (window.snapshot) await window.snapshot.copyImage(url);
+      else await navigator.clipboard.write([new ClipboardItem({ "image/png": await (await fetch(url)).blob() })]);
+      props.onToast("Selection copied to clipboard");
+    } catch { props.onToast("Couldn't copy the selection"); }
+  };
+
+  // Keys while an area is selected: Delete clears it, Esc drops the selection,
+  // ⌘C copies it. Captured first so the editor's own shortcuts don't also fire.
+  useEffect(() => {
+    if (!marquee) return;
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement;
+      if (t.tagName === "INPUT" || t.tagName === "TEXTAREA") return;
+      const meta = e.metaKey || e.ctrlKey;
+      if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); e.stopImmediatePropagation(); void deleteSelection(); }
+      else if (e.key === "Escape") { e.stopImmediatePropagation(); setMarquee(null); }
+      else if (meta && e.key.toLowerCase() === "c") { e.preventDefault(); e.stopImmediatePropagation(); void copySelection(); }
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  });
 
   const startResize = (e: React.PointerEvent, corner: "nw" | "ne" | "sw" | "se") => {
     e.stopPropagation();
@@ -212,6 +341,7 @@ export default function CanvasStage(props: Props) {
   const selBox = selected ? boxOf(selected) : null;
   const editing = doc.objects.find((o) => o.id === editingTextId) ?? null;
   const draft = drag?.kind === "create" ? normalize(drag) : null;
+  const marqueeDraft = drag?.kind === "marquee" ? normalize(drag) : null;
 
   return (
     <div className="stage-scroll">
@@ -299,7 +429,33 @@ export default function CanvasStage(props: Props) {
                 vectorEffect="non-scaling-stroke"
               />
             )}
+
+            {(marqueeDraft || marquee) && (() => {
+              const m = (marqueeDraft || marquee)!;
+              return (
+                <g className="marquee">
+                  <rect x={m.x} y={m.y} width={m.w} height={m.h} fill="rgba(8,122,204,.08)" stroke="#ffffff" strokeWidth={1.5} vectorEffect="non-scaling-stroke" />
+                  <rect className="ants" x={m.x} y={m.y} width={m.w} height={m.h} fill="none" stroke="#0B1520" strokeWidth={1.5} strokeDasharray="6 5" vectorEffect="non-scaling-stroke" />
+                </g>
+              );
+            })()}
           </svg>
+
+          {marquee && !drag && (
+            <div
+              className="marquee-bar"
+              style={{ left: marquee.x + marquee.w / 2, top: marquee.y + marquee.h, transform: `translate(-50%, 8px) scale(${1 / zoom})`, transformOrigin: "top center" }}
+              onPointerDown={(e) => e.stopPropagation()}
+            >
+              <button onClick={() => { void fillSelection(); }} title="Fill the area with the current colour">
+                <span className="swatch-dot" style={{ background: defaults.color ?? "#087ACC" }} /> Fill
+              </button>
+              <button onClick={() => { void deleteSelection(); }} title="Clear the area (Delete)">Delete</button>
+              <button onClick={() => { void liftSelection(true); }} title="Make a movable copy of the area">Duplicate</button>
+              <button onClick={() => { void copySelection(); }} title="Copy the area to the clipboard (⌘C)">Copy</button>
+              <span className="marquee-hint">Drag inside to move</span>
+            </div>
+          )}
 
           {selected && selBox && canManipulate && !editing && (selected.tool === "arrow" || selected.tool === "line") && (
             <>
@@ -308,6 +464,11 @@ export default function CanvasStage(props: Props) {
               <span className="handle handle-end" style={{ left: selected.x + selected.w, top: selected.y + selected.h }} onPointerDown={(e) => startEndpoint(e, "end")} />
             </>
           )}
+
+          {selected && selected.tool === "callout" && canManipulate && !editing && (() => {
+            const tip = calloutTip(selected);
+            return <span className="handle handle-end handle-tail" style={{ left: tip.x, top: tip.y }} title="Drag to point the callout" onPointerDown={startTail} />;
+          })()}
 
           {selected && selBox && canManipulate && !editing && selected.tool !== "arrow" && selected.tool !== "line" && (
             <div
@@ -408,6 +569,13 @@ function ObjectShapeInner({
     }
     case "line":
       return <line {...common} x1={o.x} y1={o.y} x2={o.x + o.w} y2={o.y + o.h} stroke={o.color} strokeWidth={o.strokeWidth} strokeLinecap="round" filter={shadow} />;
+    case "patch":
+      return (
+        <g {...common}>
+          {o.src && <image href={o.src} x={b.x} y={b.y} width={b.w} height={b.h} preserveAspectRatio="none" />}
+          {hovered && <rect x={b.x} y={b.y} width={b.w} height={b.h} fill="none" stroke="#087ACC" strokeWidth={1.5} strokeDasharray="5 4" vectorEffect="non-scaling-stroke" />}
+        </g>
+      );
     case "shape":
     case "fill":
     case "highlight":
@@ -423,17 +591,28 @@ function ObjectShapeInner({
             <polygon points={`${b.x + b.w / 2},${b.y} ${b.x + b.w},${b.y + b.h} ${b.x},${b.y + b.h}`} fill={fill} stroke={stroke} strokeWidth={sw} />
           ) : (
             <rect
-              x={b.x} y={b.y} width={b.w} height={Math.max(12, b.h - (o.tool === "callout" ? 14 : 0))}
+              x={b.x} y={b.y} width={b.w} height={b.h}
               rx={o.shape === "rect" ? 3 : 12}
               fill={fill} stroke={stroke} strokeWidth={sw}
             />
           )}
-          {o.tool === "callout" && (
-            <path
-              d={`M${b.x + b.w * 0.16},${b.y + b.h - 14} L${b.x + b.w * 0.1},${b.y + b.h} L${b.x + b.w * 0.34},${b.y + b.h - 14} Z`}
-              fill={fill} stroke={stroke} strokeWidth={sw}
-            />
-          )}
+          {o.tool === "callout" && (() => {
+            // Tail: a fill patch hides the bubble outline where the tail joins,
+            // then the two sides of the tail are stroked out to the tip.
+            const t = calloutTail(o);
+            if (!t) return null;
+            return (
+              <>
+                <polygon points={t.patch.map((p) => `${p.x},${p.y}`).join(" ")} fill={fill} />
+                {sw > 0 && (
+                  <polyline
+                    points={`${t.b1.x},${t.b1.y} ${t.tip.x},${t.tip.y} ${t.b2.x},${t.b2.y}`}
+                    fill="none" stroke={stroke} strokeWidth={sw} strokeLinejoin="round" strokeLinecap="round"
+                  />
+                )}
+              </>
+            );
+          })()}
           {o.text && !hideText && o.tool === "callout" && (() => {
             const L = calloutLayout(o);
             return L.lines.map((line, i) => (

@@ -16,6 +16,7 @@ export type Action =
   | { type: "tool"; tool: ToolId }
   | { type: "add"; object: SceneObject }
   | { type: "drop"; object: SceneObject }
+  | { type: "bake"; image: string; add?: SceneObject }
   | { type: "update"; id: string; patch: Partial<SceneObject>; commit?: boolean }
   | { type: "delete"; id: string }
   | { type: "select"; id: string | null }
@@ -28,17 +29,18 @@ export type Action =
   | { type: "load"; doc: EditorDoc };
 
 // Tools that drop a ready-made annotation onto the capture when clicked.
-export const DROP_TOOLS: ToolId[] = ["arrow", "text", "highlight", "callout"];
+export const DROP_TOOLS: ToolId[] = ["arrow", "line", "text", "highlight", "callout"];
 
 export const HIGHLIGHT_YELLOW = "#FBDF1B";
 
 /** A default annotation for a drop tool, centred on (cx, cy) in document pixels. */
 export function makeDropObject(tool: ToolId, cx: number, cy: number, doc: { width: number; height: number }, defaults: Partial<SceneObject>): SceneObject {
   const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
-  if (tool === "arrow") {
+  if (tool === "arrow" || tool === "line") {
+    // Starts top-left and points down to the right.
     const len = clamp(Math.min(doc.width, doc.height) * 0.28, 120, 360);
     const dx = len * 0.82, dy = len * 0.5;
-    return makeObject("arrow", cx - dx / 2, cy + dy / 2, dx, -dy, defaults);
+    return makeObject(tool, cx - dx / 2, cy - dy / 2, dx, dy, defaults);
   }
   if (tool === "highlight") {
     const w = clamp(doc.width * 0.24, 160, 420);
@@ -49,8 +51,11 @@ export function makeDropObject(tool: ToolId, cx: number, cy: number, doc: { widt
   }
   if (tool === "callout") {
     const w = clamp(doc.width * 0.2, 200, 340);
-    const h = Math.round(w * 0.42) + 14;
+    const h = Math.round(w * 0.42);
     const o = makeObject("callout", cx - w / 2, cy - h / 2, w, h, defaults);
+    // Tail points down and to the left of the bubble; drag its tip anywhere.
+    o.tx = o.x + w * 0.18;
+    o.ty = o.y + h + Math.max(46, h * 0.55);
     o.shape = "rounded";
     o.fill = defaults.fill && defaults.fill !== "transparent" ? defaults.fill : "#FFFFFF";
     o.strokeWidth = Math.min(o.strokeWidth, 4);
@@ -104,6 +109,13 @@ export function reducer(state: EditorState, action: Action): EditorState {
       const tool = DROP_TOOLS.includes(action.object.tool) ? state.tool : "move";
       return { ...withDoc(state, doc), selectedId: action.object.id, tool };
     }
+    case "bake": {
+      // Selection tool edits: new pixels (and maybe a lifted patch) as one undo step.
+      // Patches are part of the picture, so they sit under every annotation.
+      const objects = action.add ? [action.add, ...state.doc.objects] : state.doc.objects;
+      const doc = { ...state.doc, image: action.image, objects };
+      return { ...withDoc(state, doc), selectedId: action.add ? action.add.id : state.selectedId };
+    }
     case "drop": {
       const doc = { ...state.doc, objects: [...state.doc.objects, action.object] };
       return { ...withDoc(state, doc), selectedId: action.object.id, tool: action.object.tool, droppedId: action.object.id };
@@ -148,8 +160,9 @@ export function reducer(state: EditorState, action: Action): EditorState {
 
 export const TOOL_META: { id: ToolId; label: string; hint: string; group: number; desc: string }[] = [
   { id: "move", label: "Move", hint: "V", group: 0, desc: "Select and move objects" },
-  { id: "arrow", label: "Arrow", hint: "A", group: 1, desc: "Drag to draw an arrow that points at something" },
-  { id: "line", label: "Line", hint: "L", group: 1, desc: "Drag to draw a straight line" },
+  { id: "select", label: "Selection", hint: "G", group: 0, desc: "Drag over part of the capture to fill, delete, move or copy it" },
+  { id: "arrow", label: "Arrow", hint: "A", group: 1, desc: "Click to add an arrow, then drag its ends into place" },
+  { id: "line", label: "Line", hint: "L", group: 1, desc: "Click to add a line, then drag its ends into place" },
   { id: "shape", label: "Shape", hint: "R", group: 1, desc: "Drag to draw a rectangle or outline" },
   { id: "callout", label: "Callout", hint: "C", group: 1, desc: "Click to add a speech bubble, then type in it" },
   { id: "text", label: "Text box", hint: "T", group: 1, desc: "Click to add a text box, then type" },

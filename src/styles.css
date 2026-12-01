@@ -1020,3 +1020,21 @@ kbd {
 
 /* App logo tile (image) in the sidebar */
 img.brand-mark { background: none; object-fit: cover; box-shadow: 0 4px 12px rgba(76, 64, 220, .32); }
+
+/* Selection tool: marching-ants marquee and its action bar */
+.marquee .ants { animation: ants .6s linear infinite; }
+@keyframes ants { to { stroke-dashoffset: -11; } }
+.marquee-bar {
+  position: absolute; z-index: 30; display: flex; align-items: center; gap: 2px;
+  padding: 4px; border-radius: 9px; background: #1E262F; color: #E8EEF4;
+  box-shadow: 0 10px 26px rgba(0,0,0,.35); white-space: nowrap; font-size: 12px;
+}
+.marquee-bar button {
+  display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px;
+  border: 0; border-radius: 6px; background: transparent; color: inherit; font-weight: 600; font-size: 12px;
+}
+.marquee-bar button:hover { background: #2C3743; }
+.marquee-bar .swatch-dot { width: 12px; height: 12px; border-radius: 3px; box-shadow: inset 0 0 0 1px rgba(255,255,255,.4); }
+.marquee-hint { color: #8FA0B4; font-size: 11px; padding: 0 8px 0 6px; }
+.stage-inner.tool-select { cursor: crosshair; }
+.handle-tail { background: #FFB020; border-color: #fff; }

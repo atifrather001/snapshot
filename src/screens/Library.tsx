@@ -91,7 +91,7 @@ export default function Library({ platform, onOpenCapture, onNewCapture }: Props
       <div className="library-body">
         <nav className="library-rail" aria-label="Library navigation">
           <div className="rail-brand">
-            <span className="brand-mark">S</span>
+            <img className="brand-mark" src="./app-icon.png" alt="Snapshot" draggable={false} />
           </div>
           <button className="nav-btn active"><Icon.grid size={19} /><span>Library</span></button>
           <button className="nav-btn"><Icon.image size={19} /><span>Captures</span></button>

@@ -44,7 +44,7 @@ export function makeDropObject(tool: ToolId, cx: number, cy: number, doc: { widt
     const w = clamp(doc.width * 0.24, 160, 420);
     const h = clamp(w * 0.16, 34, 64);
     const o = makeObject("highlight", cx - w / 2, cy - h / 2, w, h, defaults);
-    o.color = HIGHLIGHT_YELLOW; o.fill = HIGHLIGHT_YELLOW; o.opacity = 60;
+    o.color = defaults.color ?? HIGHLIGHT_YELLOW; o.fill = o.color; o.opacity = defaults.opacity ?? 100;
     return o;
   }
   // text

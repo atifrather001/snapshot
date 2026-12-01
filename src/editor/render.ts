@@ -91,7 +91,7 @@ export async function renderComposite(doc: EditorDoc, objects = doc.objects): Pr
       case "callout":
       case "highlight":
       case "fill": {
-        g.fillStyle = o.tool === "highlight" ? hexWithAlpha(o.color, 0.35) : o.fill;
+        g.fillStyle = o.tool === "highlight" ? hexWithAlpha(o.color, 0.5) : o.fill;
         g.strokeStyle = o.color;
         g.lineWidth = o.tool === "highlight" || o.tool === "fill" ? 0 : o.strokeWidth;
         if (o.tool === "highlight") g.globalCompositeOperation = "multiply";

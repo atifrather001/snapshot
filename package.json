@@ -1,7 +1,7 @@
 {
   "name": "snapshot-recreation",
   "private": true,
-  "version": "1.2.0",
+  "version": "1.3.0",
   "description": "Cross-platform recreation of TechSmith Snapshot (macOS + Windows) built from static evidence.",
   "author": "local recreation",
   "repository": {

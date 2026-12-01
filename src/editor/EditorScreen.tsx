@@ -3,7 +3,7 @@ import { Icon } from "../components/Icons";
 import WindowChrome from "../components/WindowChrome";
 import { brand } from "../theme/tokens";
 import type { EditorDoc, SceneObject, ToolId } from "../lib/types";
-import { DROP_TOOLS, initialState, makeDropObject, reducer, TOOL_META } from "./state";
+import { DROP_TOOLS, HIGHLIGHT_YELLOW, initialState, makeDropObject, reducer, TOOL_META } from "./state";
 import CanvasStage from "./CanvasStage";
 import Inspector from "./Inspector";
 import { loadImage, renderComposite } from "./render";
@@ -37,6 +37,20 @@ export default function EditorScreen({ doc, platform, onExit, onNewCapture, onTo
     fontFamily: "Noto Sans",
     fontSize: 34,
   });
+  // Highlight keeps its own colour (yellow by default) so picking one for it
+  // doesn't recolour arrows and text, and vice versa.
+  const [highlightColor, setHighlightColor] = useState(HIGHLIGHT_YELLOW);
+  const defaultsFor = (tool: ToolId): Partial<SceneObject> =>
+    tool === "highlight" ? { ...defaults, color: highlightColor } : defaults;
+  const setToolDefaults = (patch: Partial<SceneObject>) => {
+    if (state.tool === "highlight" && patch.color) {
+      setHighlightColor(patch.color);
+      const { color: _c, ...rest } = patch;
+      if (Object.keys(rest).length) setDefaults((d) => ({ ...d, ...rest }));
+      return;
+    }
+    setDefaults((d) => ({ ...d, ...patch }));
+  };
   const [shareOpen, setShareOpen] = useState(false);
   const canvasArea = useRef<HTMLElement>(null);
   const [fitZoom, setFitZoom] = useState(1);
@@ -226,7 +240,7 @@ export default function EditorScreen({ doc, platform, onExit, onNewCapture, onTo
     }
     // Repeated clicks cascade so new annotations don't land on top of each other.
     const n = state.doc.objects.filter((o) => o.tool === id).length % 6;
-    const object = makeDropObject(id, cx + n * 28, cy + n * 28, state.doc, defaults);
+    const object = makeDropObject(id, cx + n * 28, cy + n * 28, state.doc, defaultsFor(id));
     dispatch({ type: "drop", object });
     if (id === "text") dispatch({ type: "editText", id: object.id });
   };
@@ -361,7 +375,7 @@ export default function EditorScreen({ doc, platform, onExit, onNewCapture, onTo
             onUpdate={(id, patch, commit) => dispatch({ type: "update", id, patch, commit })}
             onDelete={(id) => dispatch({ type: "delete", id })}
             onEditText={(id) => dispatch({ type: "editText", id })}
-            defaults={defaults}
+            defaults={defaultsFor(state.tool)}
           />
           <footer className="statusbar">
             <span className="status-hint">
@@ -381,8 +395,8 @@ export default function EditorScreen({ doc, platform, onExit, onNewCapture, onTo
           doc={state.doc}
           tool={state.tool}
           selected={selected}
-          defaults={defaults}
-          onDefaults={(patch) => setDefaults((d) => ({ ...d, ...patch }))}
+          defaults={defaultsFor(state.tool)}
+          onDefaults={setToolDefaults}
           onSelected={assign}
           onCrop={() => { void applyCrop(); }}
           onCancelCrop={() => {

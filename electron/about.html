@@ -16,12 +16,8 @@
     padding: 44px 28px 22px; text-align: center;
   }
   .drag { position: fixed; inset: 0 0 auto 0; height: 36px; -webkit-app-region: drag; }
-  .icon {
-    width: 76px; height: 76px; border-radius: 18px; background: #1A1F27;
-    border: 1px solid #262D38; display: grid; place-items: center;
-    box-shadow: 0 10px 30px rgba(0,0,0,.35);
-  }
-  .icon img { width: 60px; height: 60px; }
+  .icon { width: 92px; height: 92px; display: grid; place-items: center; }
+  .icon img { width: 92px; height: 92px; filter: drop-shadow(0 8px 22px rgba(90, 70, 255, .45)); }
   h1 { margin: 18px 0 2px; font-size: 19px; font-weight: 700; letter-spacing: .1px; color: #F4F6F9; }
   .version { color: #8A94A3; font-size: 13px; }
   .tagline { margin-top: 16px; color: #4CC2FF; font-weight: 500; font-size: 13.5px; }
@@ -80,6 +76,7 @@
   <footer>
     <div id="copyright">© 2026 Snapshot</div>
     <div>Made for macOS and Windows. Everything stays on your computer.</div>
+    <div id="source-line" hidden>Source code: <a id="source"></a> <span aria-hidden="true">↗</span></div>
     <div>Includes Electron, Chromium and other <a id="oss">open-source software</a>.</div>
   </footer>
 
@@ -89,7 +86,15 @@
     document.getElementById("name").textContent = i.name;
     document.getElementById("version").textContent = `Version ${i.version}`;
     document.getElementById("copyright").textContent = `© ${new Date().getFullYear()} ${i.name}`;
-    const text = `${i.name} ${i.version}\nElectron ${i.electron} · Chromium ${i.chrome} · Node ${i.node}\n${i.os} (${i.arch})`;
+    const repoShort = i.repoUrl ? i.repoUrl.replace(/^https?:\/\//, "") : "";
+    const text = `${i.name} ${i.version}\nElectron ${i.electron} · Chromium ${i.chrome} · Node ${i.node}\n${i.os} (${i.arch})` + (repoShort ? `\n${repoShort}` : "");
+    if (repoShort) {
+      document.getElementById("source").textContent = repoShort;
+      document.getElementById("source").onclick = () => api.open("repo");
+      document.getElementById("source-line").hidden = false;
+      document.getElementById("github").title = `Open ${repoShort}`;
+      document.getElementById("issue").title = `Report a problem on ${repoShort}/issues`;
+    }
     document.getElementById("info").textContent = text;
     const gh = document.getElementById("github");
     const issue = document.getElementById("issue");

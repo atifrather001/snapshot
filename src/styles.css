@@ -1016,3 +1016,6 @@ kbd {
 .region-instructions h3 { font-family: var(--display); font-size: 22px; font-weight: 600; margin-bottom: 8px; }
 .region-instructions p { font-size: 14px; color: var(--muted); margin-bottom: 12px; line-height: 1.5; }
 .region-shortcut { font-size: 11px; font-weight: 600; color: var(--blue); background: var(--blue-tint); padding: 6px 12px; border-radius: 8px; display: inline-block; }
+
+/* App logo tile (image) in the sidebar */
+img.brand-mark { background: none; object-fit: cover; box-shadow: 0 4px 12px rgba(76, 64, 220, .32); }

@@ -157,7 +157,7 @@ export default function CanvasStage(props: Props) {
         const o = makeObject(tool, box.x, box.y, box.w, box.h, defaults);
         if (tool === "shape") { o.shape = defaults.shape ?? "rounded"; o.fill = defaults.fill ?? "#FFFFFF"; }
         if (tool === "callout") { o.shape = "rounded"; o.fill = defaults.fill ?? "#FFFFFF"; }
-        if (tool === "highlight") { o.color = HIGHLIGHT_YELLOW; o.fill = HIGHLIGHT_YELLOW; o.opacity = 60; }
+        if (tool === "highlight") { o.color = defaults.color ?? HIGHLIGHT_YELLOW; o.fill = o.color; o.opacity = defaults.opacity ?? 100; }
         if (tool === "blur") o.blur = defaults.blur ?? 18;
         if (tool === "stamp" || tool === "step") o.color = defaults.color ?? "#087ACC";
         props.onAdd(o);
@@ -261,7 +261,7 @@ export default function CanvasStage(props: Props) {
               </pattern>
             </defs>
 
-            {doc.objects.map((o) => (
+            {doc.objects.filter((o) => o.id !== editingTextId).map((o) => (
               <ObjectShape
                 key={o.id}
                 dropped={droppedId === o.id}
@@ -385,7 +385,7 @@ function ObjectShapeInner({
     case "fill":
     case "highlight":
     case "callout": {
-      const fill = o.tool === "highlight" ? hexWithAlpha(o.color, 0.35) : o.fill;
+      const fill = o.tool === "highlight" ? hexWithAlpha(o.color, 0.5) : o.fill;
       const stroke = o.tool === "highlight" || o.tool === "fill" ? "none" : o.color;
       const sw = o.tool === "highlight" || o.tool === "fill" ? 0 : o.strokeWidth;
       const content = (

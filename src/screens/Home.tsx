@@ -85,7 +85,7 @@ export default function Home({ platform, onCapture, onOpenEditor, onOpenLibrary,
       <div className="home-shell">
         <nav className="home-rail" aria-label="Library">
           <div className="rail-brand">
-            <span className="brand-mark">S</span>
+            <img className="brand-mark" src="./app-icon.png" alt="Snapshot" draggable={false} />
           </div>
           <button className="nav-btn active"><Icon.grid size={19} /><span>Library</span></button>
           <button className="nav-btn"><Icon.image size={19} /><span>Captures</span></button>

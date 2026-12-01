@@ -225,8 +225,8 @@ export default function EditorScreen({ doc, platform, onExit, onNewCapture, onTo
 
   // Snagit-style: clicking Arrow, Text or Highlight drops a ready-made annotation
   // in the middle of what you can see, selected so you can drag it into place.
-  const pickTool = (id: ToolId) => {
-    if (!DROP_TOOLS.includes(id) || !state.doc.image) { dispatch({ type: "tool", tool: id }); return; }
+  // Middle of the part of the capture you can currently see, in document pixels.
+  const visibleCenter = () => {
     let cx = state.doc.width / 2;
     let cy = state.doc.height / 2;
     const inner = canvasArea.current?.querySelector(".stage-inner");
@@ -238,11 +238,27 @@ export default function EditorScreen({ doc, platform, onExit, onNewCapture, onTo
       const t = Math.max(a.top, v.top), b = Math.min(a.bottom, v.bottom);
       if (r > l && b > t) { cx = ((l + r) / 2 - a.left) / state.zoom; cy = ((t + b) / 2 - a.top) / state.zoom; }
     }
+    return { cx, cy };
+  };
+
+  const pickTool = (id: ToolId) => {
+    if (!DROP_TOOLS.includes(id) || !state.doc.image) { dispatch({ type: "tool", tool: id }); return; }
+    const { cx, cy } = visibleCenter();
     // Repeated clicks cascade so new annotations don't land on top of each other.
     const n = state.doc.objects.filter((o) => o.tool === id).length % 6;
     const object = makeDropObject(id, cx + n * 28, cy + n * 28, state.doc, defaultsFor(id));
     dispatch({ type: "drop", object });
     if (id === "text" || id === "callout") dispatch({ type: "editText", id: object.id });
+  };
+
+  // Stamp library: clicking a stamp drops it, selected, ready to drag and resize.
+  const dropStamp = (stampId: string) => {
+    setDefaults((d) => ({ ...d, stamp: stampId }));
+    if (!state.doc.image) return;
+    const { cx, cy } = visibleCenter();
+    const n = state.doc.objects.filter((o) => o.tool === "stamp").length % 6;
+    const object = makeDropObject("stamp", cx + n * 44, cy + n * 30, state.doc, { ...defaults, stamp: stampId });
+    dispatch({ type: "drop", object });
   };
 
   const [railTip, setRailTip] = useState<{ id: ToolId; left: number; top: number } | null>(null);
@@ -381,8 +397,14 @@ export default function EditorScreen({ doc, platform, onExit, onNewCapture, onTo
           />
           <footer className="statusbar">
             <span className="status-hint">
-              {state.tool === "move"
+              {selected?.tool === "callout" && !state.editingTextId
+                ? "Callout — drag the orange dot or the pointer to aim it · double-click to edit the text"
+                : state.tool === "move"
                 ? "Drag annotations to move · corner handles resize"
+                : state.tool === "stamp"
+                  ? "Stamp — pick one on the right to drop it, then drag and resize it · or drag on the canvas to draw the last one"
+                : state.tool === "callout" || selected?.tool === "callout"
+                  ? "Callout — type in the bubble · drag the orange dot or the pointer to aim it · drag on empty space to draw another"
                 : state.tool === "select"
                   ? "Selection — drag over the capture, then Fill, Delete, Duplicate or Copy · drag inside to move it"
                 : DROP_TOOLS.includes(state.tool)
@@ -411,6 +433,7 @@ export default function EditorScreen({ doc, platform, onExit, onNewCapture, onTo
           onResize={(w, h) => { void resizeCanvas(w, h); }}
           cropActive={state.doc.objects.some((o) => o.tool === "crop")}
           mod={mod}
+          onStamp={dropStamp}
         />
       </div>
 

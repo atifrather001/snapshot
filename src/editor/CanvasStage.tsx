@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { EditorDoc, SceneObject, ToolId } from "../lib/types";
 import { DROP_TOOLS, HIGHLIGHT_YELLOW, makeObject } from "./state";
 import { calloutLayout, calloutTail, calloutTip, hexWithAlpha, loadImage } from "./render";
+import { getStamp, stampMarkup } from "./stamps";
 
 interface Props {
   doc: EditorDoc;
@@ -24,7 +25,7 @@ interface Props {
 type Drag =
   | { kind: "create"; sx: number; sy: number; x: number; y: number; w: number; h: number }
   | { kind: "move"; id: string; sx: number; sy: number; ox: number; oy: number; otx?: number; oty?: number }
-  | { kind: "tail"; id: string }
+  | { kind: "tail"; id: string; dx: number; dy: number }
   | { kind: "marquee"; sx: number; sy: number; x: number; y: number; w: number; h: number }
   | { kind: "resize"; id: string; corner: "nw" | "ne" | "sw" | "se"; sx: number; sy: number; box: Box }
   | { kind: "end"; id: string; which: "start" | "end"; ox: number; oy: number; ow: number; oh: number }
@@ -44,7 +45,7 @@ const boxOf = (o: SceneObject): Box => ({
 export default function CanvasStage(props: Props) {
   const { doc, tool, zoom, selectedId, editingTextId, droppedId, defaults } = props;
   // With Arrow, Text or Highlight active you can still grab and move what is already there.
-  const canManipulate = tool === "move" || tool === "select" || DROP_TOOLS.includes(tool);
+  const canManipulate = tool === "move" || tool === "select" || tool === "stamp" || DROP_TOOLS.includes(tool);
   // Selection tool: the marquee over the capture's pixels, in document pixels.
   const [marquee, setMarquee] = useState<Box | null>(null);
   useEffect(() => { if (tool !== "select") setMarquee(null); }, [tool]);
@@ -75,6 +76,25 @@ export default function CanvasStage(props: Props) {
     return null;
   }, [doc.objects]);
 
+  // The callout whose pointer (tail) is under (x, y), topmost first.
+  const tailAt = useCallback((x: number, y: number) => {
+    const slop = 14 / zoom;
+    for (let i = doc.objects.length - 1; i >= 0; i--) {
+      const o = doc.objects[i];
+      if (o.tool !== "callout") continue;
+      const t = calloutTail(o);
+      if (!t) continue;
+      if (Math.hypot(x - t.tip.x, y - t.tip.y) <= slop) return o;
+      // inside the tail triangle
+      const s1 = (t.b2.x - t.b1.x) * (y - t.b1.y) - (t.b2.y - t.b1.y) * (x - t.b1.x);
+      const s2 = (t.tip.x - t.b2.x) * (y - t.b2.y) - (t.tip.y - t.b2.y) * (x - t.b2.x);
+      const s3 = (t.b1.x - t.tip.x) * (y - t.tip.y) - (t.b1.y - t.tip.y) * (x - t.tip.x);
+      if ((s1 >= 0 && s2 >= 0 && s3 >= 0) || (s1 <= 0 && s2 <= 0 && s3 <= 0)) return o;
+    }
+    return null;
+  }, [doc.objects, zoom]);
+  const [overTail, setOverTail] = useState(false);
+
   const startMove = (o: SceneObject, x: number, y: number) =>
     setDrag({ kind: "move", id: o.id, sx: x, sy: y, ox: o.x, oy: o.y, otx: o.tx, oty: o.ty });
 
@@ -102,6 +122,18 @@ export default function CanvasStage(props: Props) {
       return;
     }
 
+    // Grab a callout's pointer anywhere along it to aim it, like Snagit.
+    if (canManipulate && tool !== "select") {
+      const c = tailAt(x, y);
+      if (c) {
+        // Keep the grab offset so the tip doesn't jump to the pointer.
+        const tip = calloutTip(c);
+        props.onSelect(c.id);
+        setDrag({ kind: "tail", id: c.id, dx: tip.x - x, dy: tip.y - y });
+        return;
+      }
+    }
+
     if (tool === "select") {
       // Lifted patches can be moved again; inside the marquee lifts the pixels.
       const hit = [...doc.objects].reverse().find((o) => {
@@ -122,7 +154,7 @@ export default function CanvasStage(props: Props) {
       return;
     }
 
-    if (DROP_TOOLS.includes(tool)) {
+    if (DROP_TOOLS.includes(tool) || tool === "stamp") {
       const hit = hitTest(x, y);
       if (hit) {
         props.onSelect(hit.id);
@@ -159,7 +191,11 @@ export default function CanvasStage(props: Props) {
   const onPointerMove = (e: React.PointerEvent) => {
     const { x, y } = toDoc(e.clientX, e.clientY);
     if (!drag) {
-      if (canManipulate) setHoverId(hitTest(x, y)?.id ?? null);
+      if (canManipulate) {
+        const onTail = tool !== "select" && Boolean(tailAt(x, y));
+        setOverTail(onTail);
+        setHoverId(onTail ? null : hitTest(x, y)?.id ?? null);
+      }
       return;
     }
     switch (drag.kind) {
@@ -174,7 +210,7 @@ export default function CanvasStage(props: Props) {
         break;
       }
       case "tail":
-        props.onUpdate(drag.id, { tx: x, ty: y }, false);
+        props.onUpdate(drag.id, { tx: x + drag.dx, ty: y + drag.dy }, false);
         break;
       case "marquee":
         setDrag({ ...drag, w: x - drag.sx, h: y - drag.sy });
@@ -220,6 +256,7 @@ export default function CanvasStage(props: Props) {
         if (tool === "highlight") { o.color = defaults.color ?? HIGHLIGHT_YELLOW; o.fill = o.color; o.opacity = defaults.opacity ?? 100; }
         if (tool === "blur") o.blur = defaults.blur ?? 18;
         if (tool === "stamp" || tool === "step") o.color = defaults.color ?? "#087ACC";
+        if (tool === "stamp") o.stamp = defaults.stamp ?? "check";
         props.onAdd(o);
         if (tool === "callout") props.onEditText(o.id);
       }
@@ -245,7 +282,9 @@ export default function CanvasStage(props: Props) {
     e.stopPropagation();
     e.preventDefault();
     if (!selected) return;
-    setDrag({ kind: "tail", id: selected.id });
+    const { x, y } = toDoc(e.clientX, e.clientY);
+    const tip = calloutTip(selected);
+    setDrag({ kind: "tail", id: selected.id, dx: tip.x - x, dy: tip.y - y });
   };
 
   // ---- Selection tool ------------------------------------------------------
@@ -348,8 +387,8 @@ export default function CanvasStage(props: Props) {
       <div className="stage" style={{ width: doc.width * zoom, height: doc.height * zoom }}>
         <div
           ref={stageRef}
-          className={`stage-inner tool-${tool}${hoverId ? " hovering" : ""}`}
-          style={{ width: doc.width, height: doc.height, transform: `scale(${zoom})` }}
+          className={`stage-inner tool-${tool}${hoverId ? " hovering" : ""}${overTail || drag?.kind === "tail" ? " over-tail" : ""}`}
+          style={{ width: doc.width, height: doc.height, transform: `scale(${zoom})`, ["--inv-zoom" as string]: String(1 / zoom) }}
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
           onPointerUp={finishDrag}
@@ -465,9 +504,9 @@ export default function CanvasStage(props: Props) {
             </>
           )}
 
-          {selected && selected.tool === "callout" && canManipulate && !editing && (() => {
+          {selected && selected.tool === "callout" && canManipulate && (() => {
             const tip = calloutTip(selected);
-            return <span className="handle handle-end handle-tail" style={{ left: tip.x, top: tip.y }} title="Drag to point the callout" onPointerDown={startTail} />;
+            return <span className="handle handle-end handle-tail" style={{ left: tip.x, top: tip.y }} title="Drag to aim the callout" onPointerDown={startTail} />;
           })()}
 
           {selected && selBox && canManipulate && !editing && selected.tool !== "arrow" && selected.tool !== "line" && (
@@ -712,13 +751,13 @@ function ObjectShapeInner({
       );
     }
     case "stamp": {
-      const r = Math.max(14, Math.min(b.w, b.h) / 2);
+      const def = getStamp(o.stamp);
       return (
         <g {...common} filter={shadow}>
-          <circle cx={b.x + b.w / 2} cy={b.y + b.h / 2} r={r} fill="none" stroke={o.color} strokeWidth={Math.max(4, o.strokeWidth)} />
-          <path
-            d={`M${b.x + b.w / 2 - r * 0.45},${b.y + b.h / 2 + r * 0.05} L${b.x + b.w / 2 - r * 0.08},${b.y + b.h / 2 + r * 0.42} L${b.x + b.w / 2 + r * 0.5},${b.y + b.h / 2 - r * 0.38}`}
-            fill="none" stroke={o.color} strokeWidth={Math.max(4, o.strokeWidth)} strokeLinecap="round"
+          <svg
+            x={b.x} y={b.y} width={Math.max(1, b.w)} height={Math.max(1, b.h)}
+            viewBox={`0 0 ${def.vw} ${def.vh}`} overflow="visible"
+            dangerouslySetInnerHTML={{ __html: stampMarkup(def, o.color) }}
           />
         </g>
       );

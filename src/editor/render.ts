@@ -1,4 +1,5 @@
 import type { EditorDoc, SceneObject } from "../lib/types";
+import { getStamp, stampDataUrl } from "./stamps";
 
 export function loadImage(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
@@ -215,19 +216,8 @@ export async function renderComposite(doc: EditorDoc, objects = doc.objects): Pr
         break;
       }
       case "stamp": {
-        const cx = x + w / 2, cy = y + h / 2;
-        const radius = Math.max(14, Math.min(w, h) / 2);
-        g.strokeStyle = o.color;
-        g.lineWidth = Math.max(4, o.strokeWidth);
-        g.beginPath();
-        g.arc(cx, cy, radius, 0, Math.PI * 2);
-        g.stroke();
-        g.beginPath();
-        g.moveTo(cx - radius * 0.45, cy + radius * 0.05);
-        g.lineTo(cx - radius * 0.08, cy + radius * 0.42);
-        g.lineTo(cx + radius * 0.5, cy - radius * 0.38);
-        g.lineWidth = Math.max(4, o.strokeWidth);
-        g.stroke();
+        // Rasterise the stamp's SVG at 2x so it stays crisp in the export.
+        try { g.drawImage(await loadImage(stampDataUrl(getStamp(o.stamp), o.color, w * 2, h * 2)), x, y, w, h); } catch { /* skip */ }
         break;
       }
       case "text": {

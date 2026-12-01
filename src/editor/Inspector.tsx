@@ -1,6 +1,7 @@
 import { brand, canvasFonts, quickStyles, themeColors } from "../theme/tokens";
 import type { EditorDoc, SceneObject, ShapeKind, ToolId } from "../lib/types";
 import { Icon } from "../components/Icons";
+import { STAMPS, STAMP_CATEGORIES, stampMarkup } from "./stamps";
 
 interface Props {
   doc: EditorDoc;
@@ -14,6 +15,7 @@ interface Props {
   onResize(w: number, h: number): void;
   cropActive: boolean;
   mod: string;
+  onStamp(id: string): void;
 }
 
 const SHAPES: { id: ShapeKind; label: string }[] = [
@@ -33,6 +35,8 @@ export default function Inspector(props: Props) {
   const showText = ["text", "callout"].includes(selected?.tool ?? tool);
   const showCrop = tool === "crop" || cropActive;
   const showResize = tool === "resize";
+  const showStamps = tool === "stamp" || selected?.tool === "stamp";
+  const stampColor = target.color ?? brand.blue;
 
   return (
     <aside className="inspector">
@@ -40,6 +44,30 @@ export default function Inspector(props: Props) {
         <h2>{selected ? `${labelFor(selected.tool)} selected` : labelFor(tool)}</h2>
         <span className="inspector-sub">{selected ? "Object properties" : "Tool properties"}</span>
       </div>
+
+      {showStamps && (
+        <section className="insp-section stamp-library">
+          <div className="insp-label">Stamps <em>click to add</em></div>
+          {STAMP_CATEGORIES.map((cat) => (
+            <div key={cat} className="stamp-cat">
+              <div className="stamp-cat-name">{cat}</div>
+              <div className={`stamp-grid${cat === "Labels" ? " wide" : ""}`}>
+                {STAMPS.filter((s) => s.category === cat).map((s) => (
+                  <button
+                    key={s.id}
+                    className={`stamp-btn${(selected?.stamp ?? defaults.stamp) === s.id ? " active" : ""}`}
+                    title={s.label}
+                    aria-label={`Add ${s.label} stamp`}
+                    onClick={() => props.onStamp(s.id)}
+                  >
+                    <svg viewBox={`0 0 ${s.vw} ${s.vh}`} dangerouslySetInnerHTML={{ __html: stampMarkup(s, stampColor) }} />
+                  </button>
+                ))}
+              </div>
+            </div>
+          ))}
+        </section>
+      )}
 
       <section className="insp-section">
         <div className="insp-label">Quick Styles</div>

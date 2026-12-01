@@ -1,4 +1,5 @@
 import type { EditorDoc, SceneObject, ToolId } from "../lib/types";
+import { getStamp } from "./stamps";
 
 export interface EditorState {
   doc: EditorDoc;
@@ -47,6 +48,15 @@ export function makeDropObject(tool: ToolId, cx: number, cy: number, doc: { widt
     const h = clamp(w * 0.16, 34, 64);
     const o = makeObject("highlight", cx - w / 2, cy - h / 2, w, h, defaults);
     o.color = defaults.color ?? HIGHLIGHT_YELLOW; o.fill = o.color; o.opacity = defaults.opacity ?? 100;
+    return o;
+  }
+  if (tool === "stamp") {
+    const def = getStamp(defaults.stamp);
+    const h = clamp(Math.min(doc.width, doc.height) * 0.09, 52, 120);
+    const w = h * (def.vw / def.vh);
+    const o = makeObject("stamp", cx - w / 2, cy - h / 2, w, h, defaults);
+    o.stamp = def.id;
+    o.color = defaults.color ?? "#087ACC";
     return o;
   }
   if (tool === "callout") {
@@ -164,7 +174,7 @@ export const TOOL_META: { id: ToolId; label: string; hint: string; group: number
   { id: "arrow", label: "Arrow", hint: "A", group: 1, desc: "Click to add an arrow, then drag its ends into place" },
   { id: "line", label: "Line", hint: "L", group: 1, desc: "Click to add a line, then drag its ends into place" },
   { id: "shape", label: "Shape", hint: "R", group: 1, desc: "Drag to draw a rectangle or outline" },
-  { id: "callout", label: "Callout", hint: "C", group: 1, desc: "Click to add a speech bubble, then type in it" },
+  { id: "callout", label: "Callout", hint: "C", group: 1, desc: "Click to add a speech bubble and type. Drag the orange dot or the pointer to aim it" },
   { id: "text", label: "Text box", hint: "T", group: 1, desc: "Click to add a text box, then type" },
   { id: "step", label: "Step", hint: "N", group: 1, desc: "Drop numbered step markers" },
   { id: "blur", label: "Blur", hint: "B", group: 2, desc: "Hide sensitive details" },
@@ -173,7 +183,7 @@ export const TOOL_META: { id: ToolId; label: string; hint: string; group: number
   { id: "magnify", label: "Magnify", hint: "M", group: 2, desc: "Zoom in on a detail" },
   { id: "cutout", label: "Cut Out", hint: "X", group: 2, desc: "Remove a strip of the image" },
   { id: "fill", label: "Fill", hint: "F", group: 2, desc: "Fill an area with a solid color" },
-  { id: "stamp", label: "Stamp", hint: "P", group: 2, desc: "Place an icon stamp" },
+  { id: "stamp", label: "Stamp", hint: "P", group: 2, desc: "Pick a stamp on the right to drop it: ticks, numbers, signs, arrows, faces, labels" },
   { id: "eraser", label: "Eraser", hint: "E", group: 2, desc: "Erase annotations" },
   { id: "crop", label: "Crop", hint: "K", group: 3, desc: "Trim the image" },
   { id: "resize", label: "Resize", hint: "I", group: 3, desc: "Change the image size" },

@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'" />
+<title>About Snapshot</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    background: #0E1116; color: #E6EAF0;
+    font: 13px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+    -webkit-user-select: none; user-select: none;
+    display: flex; flex-direction: column; align-items: center;
+    padding: 44px 28px 22px; text-align: center;
+  }
+  .drag { position: fixed; inset: 0 0 auto 0; height: 36px; -webkit-app-region: drag; }
+  .icon {
+    width: 76px; height: 76px; border-radius: 18px; background: #1A1F27;
+    border: 1px solid #262D38; display: grid; place-items: center;
+    box-shadow: 0 10px 30px rgba(0,0,0,.35);
+  }
+  .icon img { width: 60px; height: 60px; }
+  h1 { margin: 18px 0 2px; font-size: 19px; font-weight: 700; letter-spacing: .1px; color: #F4F6F9; }
+  .version { color: #8A94A3; font-size: 13px; }
+  .tagline { margin-top: 16px; color: #4CC2FF; font-weight: 500; font-size: 13.5px; }
+  .desc { margin: 10px 4px 0; color: #A9B2BF; font-size: 12.5px; line-height: 1.6; max-width: 380px; }
+  .buttons { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; width: 100%; margin-top: 20px; }
+  button.link {
+    display: flex; align-items: center; justify-content: center; gap: 7px;
+    height: 34px; border-radius: 7px; border: 1px solid #262D38; background: #151A21;
+    color: #E6EAF0; font: inherit; font-size: 12.5px; cursor: pointer; -webkit-app-region: no-drag;
+  }
+  button.link:hover:not(:disabled) { background: #1C232C; border-color: #34404F; }
+  button.link:disabled { opacity: .45; cursor: default; }
+  button.link svg { width: 14px; height: 14px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .info {
+    width: 100%; margin-top: 18px; padding: 11px 13px; border-radius: 7px;
+    background: #12161C; border: 1px solid #222934; text-align: left;
+    font: 11px/1.75 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: #B5BDC8;
+    -webkit-user-select: text; user-select: text; white-space: pre-wrap; word-break: break-word;
+  }
+  .copy {
+    margin-top: 8px; background: none; border: 0; color: #7D8796; font: inherit; font-size: 12px;
+    display: inline-flex; align-items: center; gap: 5px; cursor: pointer; padding: 2px 6px; border-radius: 5px;
+  }
+  .copy:hover { color: #C9D1DB; }
+  .copy svg { width: 12px; height: 12px; stroke: currentColor; fill: none; stroke-width: 1.8; }
+  footer { margin-top: auto; padding-top: 18px; color: #6E7887; font-size: 11.5px; line-height: 1.75; }
+  footer a { color: #8FA0B4; text-decoration: none; cursor: pointer; }
+  footer a:hover { color: #C9D1DB; }
+</style>
+</head>
+<body>
+  <div class="drag"></div>
+  <div class="icon"><img src="assets/icon.png" alt="" /></div>
+  <h1 id="name">Snapshot</h1>
+  <div class="version" id="version">Version</div>
+  <div class="tagline">Capture it. Perfect it. Share it.</div>
+  <p class="desc">A screen capture and markup tool for macOS and Windows. Grab a region, a window or the whole screen, mark it up with arrows, text, highlights and blur, then copy, save or share it.</p>
+
+  <div class="buttons">
+    <button class="link" id="github">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>GitHub
+    </button>
+    <button class="link" id="issue">
+      <svg viewBox="0 0 24 24"><rect x="8" y="6" width="8" height="13" rx="4"/><path d="M12 10v5M4 13h4M16 13h4M5 7l3 2M19 7l-3 2M5 19l3-2M19 19l-3-2M10 4l1 2M14 4l-1 2"/></svg>Report issue
+    </button>
+    <button class="link" id="licenses">
+      <svg viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg>Licenses
+    </button>
+  </div>
+
+  <div class="info" id="info"></div>
+  <button class="copy" id="copy">
+    <svg viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg><span>Copy version info</span>
+  </button>
+
+  <footer>
+    <div id="copyright">© 2026 Snapshot</div>
+    <div>Made for macOS and Windows. Everything stays on your computer.</div>
+    <div>Includes Electron, Chromium and other <a id="oss">open-source software</a>.</div>
+  </footer>
+
+<script>
+  const api = window.snapshotAbout;
+  api.info().then((i) => {
+    document.getElementById("name").textContent = i.name;
+    document.getElementById("version").textContent = `Version ${i.version}`;
+    document.getElementById("copyright").textContent = `© ${new Date().getFullYear()} ${i.name}`;
+    const text = `${i.name} ${i.version}\nElectron ${i.electron} · Chromium ${i.chrome} · Node ${i.node}\n${i.os} (${i.arch})`;
+    document.getElementById("info").textContent = text;
+    const gh = document.getElementById("github");
+    const issue = document.getElementById("issue");
+    if (!i.repoUrl) { gh.disabled = true; gh.title = "No GitHub repository has been set for Snapshot yet"; }
+    if (!i.bugsUrl) { issue.disabled = true; issue.title = "No issue tracker has been set for Snapshot yet"; }
+    gh.onclick = () => api.open("repo");
+    issue.onclick = () => api.open("bugs");
+    document.getElementById("copy").onclick = () => {
+      api.copy(text);
+      const label = document.querySelector("#copy span");
+      label.textContent = "Copied";
+      setTimeout(() => { label.textContent = "Copy version info"; }, 1400);
+    };
+  });
+  document.getElementById("licenses").onclick = () => api.open("licenses");
+  document.getElementById("oss").onclick = () => api.open("licenses");
+  addEventListener("keydown", (e) => { if (e.key === "Escape") api.close(); });
+</script>
+</body>
+</html>

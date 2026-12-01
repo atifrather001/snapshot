@@ -1,0 +1,31 @@
+const { contextBridge, ipcRenderer } = require("electron");
+
+// Narrow, explicit bridge: capture + file/clipboard/library actions only.
+contextBridge.exposeInMainWorld("snapshot", {
+  isDesktop: true,
+  platform: process.platform,
+  captureDesktop: () => ipcRenderer.invoke("capture:desktop"),
+  captureGrab: (sourceId) => ipcRenderer.invoke("capture:grab", sourceId),
+  captureRegion: () => ipcRenderer.invoke("capture:region"),
+  capturePermission: () => ipcRenderer.invoke("capture:permission"),
+  openPermissionSettings: () => ipcRenderer.invoke("capture:openPermissionSettings"),
+  captureScrolling: (sourceId, opts) => ipcRenderer.invoke("capture:scrolling", sourceId, opts),
+  savePng: (payload) => ipcRenderer.invoke("file:savePng", payload),
+  copyImage: (dataUrl) => ipcRenderer.invoke("clipboard:writeImage", dataUrl),
+  reveal: (target) => ipcRenderer.invoke("shell:reveal", target),
+  appInfo: () => ipcRenderer.invoke("app:platform"),
+  libraryDir: () => ipcRenderer.invoke("library:dir"),
+  libraryList: () => ipcRenderer.invoke("library:list"),
+  librarySave: (payload) => ipcRenderer.invoke("library:save", payload),
+  libraryOpenFolder: () => ipcRenderer.invoke("library:openFolder"),
+  onCaptureResult: (cb) => {
+    const listener = (_e, payload) => cb(payload);
+    ipcRenderer.on("capture:result", listener);
+    return () => ipcRenderer.removeListener("capture:result", listener);
+  },
+  windowControls: {
+    minimize: () => ipcRenderer.send("window:minimize"),
+    toggleMaximize: () => ipcRenderer.send("window:toggleMaximize"),
+    close: () => ipcRenderer.send("window:close"),
+  },
+});

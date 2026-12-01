@@ -1,0 +1,73 @@
+export type ToolId =
+  | "move" | "arrow" | "line" | "shape" | "callout" | "text" | "blur"
+  | "highlight" | "stamp" | "step" | "crop" | "resize" | "cutout"
+  | "spotlight" | "magnify" | "eraser" | "fill";
+
+export type ShapeKind = "rect" | "rounded" | "ellipse" | "triangle";
+
+export interface SceneObject {
+  id: string;
+  tool: ToolId;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  color: string;
+  fill: string;
+  strokeWidth: number;
+  opacity: number;
+  rotation: number;
+  shadow: boolean;
+  dashed?: boolean;
+  text?: string;
+  fontSize?: number;
+  fontFamily?: string;
+  shape?: ShapeKind;
+  blur?: number;
+  stamp?: string;
+}
+
+export interface EditorDoc {
+  name: string;
+  width: number;
+  height: number;
+  image: string | null; // data URL of the captured base image
+  objects: SceneObject[];
+}
+
+export interface CaptureSource {
+  id: string;
+  name: string;
+  kind: "screen" | "window";
+  thumbnail: string | null;
+}
+
+export interface SnapshotBridge {
+  isDesktop: true;
+  platform: string;
+  captureDesktop(): Promise<CaptureSource[]>;
+  captureGrab(sourceId: string): Promise<{ ok: boolean; thumbnail: string | null; name: string | null; size?: { width: number; height: number } }>;
+  captureRegion(): Promise<{ ok: boolean; dataUrl?: string; name?: string; size?: { width: number; height: number }; canceled?: boolean; error?: "permission" | "no-image" }>;
+  capturePermission(): Promise<{ status: string }>;
+  openPermissionSettings(): Promise<{ opened: boolean }>;
+  captureScrolling(sourceId: string, opts?: { scrollCount?: number; scrollDelta?: number; delayMs?: number }): Promise<{ ok: boolean; thumbnails: string[]; name: string | null; size?: { width: number; height: number }; count: number }>;
+  savePng(p: { dataUrl: string; suggestedName?: string }): Promise<{ saved: boolean; filePath?: string }>;
+  copyImage(dataUrl: string): Promise<{ copied: boolean }>;
+  reveal(target: string): Promise<{ revealed: boolean }>;
+  appInfo(): Promise<{ platform: string; arch: string; version: string }>;
+  libraryDir(): Promise<{ dir: string }>;
+  libraryList(): Promise<Array<{ name: string; path: string; mtime: number; size: number }>>;
+  librarySave(p: { dataUrl: string; name?: string }): Promise<{ saved: boolean; filePath?: string; error?: string }>;
+  libraryOpenFolder(): Promise<{ opened: boolean; dir?: string }>;
+  onCaptureResult?(cb: (r: { dataUrl: string; name: string }) => void): () => void;
+  windowControls: {
+    minimize(): void;
+    toggleMaximize(): void;
+    close(): void;
+  };
+}
+
+declare global {
+  interface Window { snapshot?: SnapshotBridge }
+  interface Navigator { userAgentData?: { platform?: string } }
+}

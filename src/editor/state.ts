@@ -1,0 +1,118 @@
+import type { EditorDoc, SceneObject, ToolId } from "../lib/types";
+
+export interface EditorState {
+  doc: EditorDoc;
+  tool: ToolId;
+  selectedId: string | null;
+  editingTextId: string | null;
+  zoom: number;
+  past: EditorDoc[];
+  future: EditorDoc[];
+  toast: string | null;
+}
+
+export type Action =
+  | { type: "tool"; tool: ToolId }
+  | { type: "add"; object: SceneObject }
+  | { type: "update"; id: string; patch: Partial<SceneObject>; commit?: boolean }
+  | { type: "delete"; id: string }
+  | { type: "select"; id: string | null }
+  | { type: "editText"; id: string | null }
+  | { type: "undo" }
+  | { type: "redo" }
+  | { type: "zoom"; zoom: number }
+  | { type: "toast"; message: string | null }
+  | { type: "doc"; doc: EditorDoc; push?: boolean }
+  | { type: "load"; doc: EditorDoc };
+
+export const uid = () => Math.random().toString(36).slice(2, 10);
+
+export function makeObject(tool: ToolId, x: number, y: number, w: number, h: number, defaults: Partial<SceneObject>): SceneObject {
+  return {
+    id: uid(),
+    tool,
+    x, y, w, h,
+    color: "#087ACC",
+    fill: "#FFFFFF",
+    strokeWidth: 6,
+    opacity: 100,
+    rotation: 0,
+    shadow: false,
+    ...defaults,
+  };
+}
+
+export function initialState(doc: EditorDoc): EditorState {
+  return { doc, tool: "move", selectedId: null, editingTextId: null, zoom: 1, past: [], future: [], toast: null };
+}
+
+function withDoc(state: EditorState, doc: EditorDoc, commit = true): EditorState {
+  if (!commit) return { ...state, doc };
+  return { ...state, doc, past: [...state.past.slice(-49), state.doc], future: [] };
+}
+
+export function reducer(state: EditorState, action: Action): EditorState {
+  switch (action.type) {
+    case "tool":
+      return { ...state, tool: action.tool, selectedId: action.tool === "move" ? state.selectedId : null, editingTextId: null };
+    case "add": {
+      const doc = { ...state.doc, objects: [...state.doc.objects, action.object] };
+      return { ...withDoc(state, doc), selectedId: action.object.id, tool: "move" };
+    }
+    case "update": {
+      const doc = {
+        ...state.doc,
+        objects: state.doc.objects.map((o) => (o.id === action.id ? { ...o, ...action.patch } : o)),
+      };
+      return withDoc(state, doc, action.commit !== false);
+    }
+    case "delete": {
+      const doc = { ...state.doc, objects: state.doc.objects.filter((o) => o.id !== action.id) };
+      return { ...withDoc(state, doc), selectedId: null, editingTextId: null };
+    }
+    case "select":
+      return { ...state, selectedId: action.id, editingTextId: null };
+    case "editText":
+      return { ...state, editingTextId: action.id };
+    case "undo": {
+      if (!state.past.length) return state;
+      const prev = state.past[state.past.length - 1];
+      return { ...state, doc: prev, past: state.past.slice(0, -1), future: [state.doc, ...state.future], selectedId: null, editingTextId: null };
+    }
+    case "redo": {
+      if (!state.future.length) return state;
+      const next = state.future[0];
+      return { ...state, doc: next, future: state.future.slice(1), past: [...state.past, state.doc], selectedId: null };
+    }
+    case "zoom":
+      return { ...state, zoom: Math.min(4, Math.max(0.25, action.zoom)) };
+    case "toast":
+      return { ...state, toast: action.message };
+    case "doc":
+      return withDoc(state, action.doc, action.push !== false);
+    case "load":
+      return initialState(action.doc);
+    default:
+      return state;
+  }
+}
+
+export const TOOL_META: { id: ToolId; label: string; hint: string; group: number; desc: string }[] = [
+  { id: "move", label: "Move", hint: "V", group: 0, desc: "Select and move objects" },
+  { id: "arrow", label: "Arrow", hint: "A", group: 1, desc: "Drag to draw an arrow that points at something" },
+  { id: "line", label: "Line", hint: "L", group: 1, desc: "Drag to draw a straight line" },
+  { id: "shape", label: "Shape", hint: "R", group: 1, desc: "Drag to draw a rectangle or outline" },
+  { id: "callout", label: "Callout", hint: "C", group: 1, desc: "Add a speech-bubble callout" },
+  { id: "text", label: "Text box", hint: "T", group: 1, desc: "Click to add a text box, then type" },
+  { id: "step", label: "Step", hint: "N", group: 1, desc: "Drop numbered step markers" },
+  { id: "blur", label: "Blur", hint: "B", group: 2, desc: "Hide sensitive details" },
+  { id: "highlight", label: "Highlight", hint: "H", group: 2, desc: "Drag over an area to highlight it in color" },
+  { id: "spotlight", label: "Spotlight", hint: "S", group: 2, desc: "Dim everything except one area" },
+  { id: "magnify", label: "Magnify", hint: "M", group: 2, desc: "Zoom in on a detail" },
+  { id: "cutout", label: "Cut Out", hint: "X", group: 2, desc: "Remove a strip of the image" },
+  { id: "fill", label: "Fill", hint: "F", group: 2, desc: "Fill an area with a solid color" },
+  { id: "stamp", label: "Stamp", hint: "P", group: 2, desc: "Place an icon stamp" },
+  { id: "eraser", label: "Eraser", hint: "E", group: 2, desc: "Erase annotations" },
+  { id: "crop", label: "Crop", hint: "K", group: 3, desc: "Trim the image" },
+  { id: "resize", label: "Resize", hint: "I", group: 3, desc: "Change the image size" },
+];

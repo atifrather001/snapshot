@@ -1,0 +1,24 @@
+# Dependencies
+node_modules/
+
+# Build output and installers
+dist/
+release/
+out/
+*.tsbuildinfo
+
+# Local env and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.p12
+*.key
+
+# Logs and OS / editor clutter
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

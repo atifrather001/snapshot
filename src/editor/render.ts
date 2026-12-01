@@ -30,8 +30,9 @@ export function arrowGeom(o: SceneObject) {
   const x1 = o.x, y1 = o.y, x2 = o.x + o.w, y2 = o.y + o.h;
   const len = Math.hypot(x2 - x1, y2 - y1) || 1;
   const ux = (x2 - x1) / len, uy = (y2 - y1) / len;
-  const headLen = Math.min(Math.max(44, o.strokeWidth * 7), len * 0.6);
-  const halfW = headLen * 0.55;
+  // Middle ground: clearly visible but not dominant (about 32px at the default 6px line).
+  const headLen = Math.min(Math.max(28, o.strokeWidth * 5.3), len * 0.5);
+  const halfW = headLen * 0.5;
   const bx = x2 - ux * headLen, by = y2 - uy * headLen; // middle of the head's base
   return {
     x1, y1,

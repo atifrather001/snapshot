@@ -1,0 +1,35 @@
+// electron-builder afterPack hook (macOS): sign Snapshot.app with the stable
+// local "Snapshot Local Signing" certificate when it is in the keychain.
+//
+// Why: ad-hoc signatures change on every build, so macOS treats each update as
+// a new app and drops its Screen Recording permission. A fixed certificate keeps
+// the app's identity (its designated requirement) the same across builds.
+//
+// electron-builder only signs with trusted identities, and this self-signed
+// certificate is not trusted system-wide, so the signing happens here instead.
+// Without the certificate (another machine, CI) the build stays ad-hoc signed.
+const { execFileSync } = require("node:child_process");
+const path = require("node:path");
+
+const IDENTITY = process.env.SNAPSHOT_SIGN_IDENTITY || "Snapshot Local Signing";
+
+function hasIdentity() {
+  try {
+    const out = execFileSync("security", ["find-identity", "-p", "codesigning"], { encoding: "utf8" });
+    return out.includes(`"${IDENTITY}"`);
+  } catch {
+    return false;
+  }
+}
+
+exports.default = async function afterPack(context) {
+  if (context.electronPlatformName !== "darwin") return;
+  const appPath = path.join(context.appOutDir, `${context.packager.appInfo.productFilename}.app`);
+  if (!hasIdentity()) {
+    console.log(`  • sign-local: "${IDENTITY}" not in keychain, leaving ad-hoc signature`);
+    return;
+  }
+  console.log(`  • sign-local: signing ${path.basename(appPath)} with "${IDENTITY}"`);
+  execFileSync("codesign", ["--force", "--deep", "--sign", IDENTITY, appPath], { stdio: "inherit" });
+  execFileSync("codesign", ["--verify", "--deep", "--strict", appPath], { stdio: "inherit" });
+};

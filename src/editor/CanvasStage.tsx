@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { EditorDoc, SceneObject, ToolId } from "../lib/types";
 import { DROP_TOOLS, HIGHLIGHT_YELLOW, makeObject } from "./state";
-import { calloutLayout, calloutTail, calloutTip, hexWithAlpha, loadImage } from "./render";
+import { arrowGeom, calloutLayout, calloutTail, calloutTip, hexWithAlpha, loadImage } from "./render";
 import { getStamp, stampMarkup } from "./stamps";
 
 interface Props {
@@ -255,6 +255,7 @@ export default function CanvasStage(props: Props) {
         if (tool === "callout") { o.shape = "rounded"; o.fill = defaults.fill && defaults.fill !== "transparent" ? defaults.fill : "#FFFFFF"; o.text = ""; o.fontSize = 28; }
         if (tool === "highlight") { o.color = defaults.color ?? HIGHLIGHT_YELLOW; o.fill = o.color; o.opacity = defaults.opacity ?? 100; }
         if (tool === "blur") o.blur = defaults.blur ?? 18;
+        if (tool === "fill") o.shape = "rect";
         if (tool === "stamp" || tool === "step") o.color = defaults.color ?? "#087ACC";
         if (tool === "stamp") o.stamp = defaults.stamp ?? "check";
         props.onAdd(o);
@@ -594,14 +595,13 @@ function ObjectShapeInner({
 
   switch (o.tool) {
     case "arrow": {
-      const angle = Math.atan2(o.h, o.w) * (180 / Math.PI);
+      const a = arrowGeom(o);
       return (
         <g {...common} filter={shadow}>
-          <line x1={o.x} y1={o.y} x2={o.x + o.w} y2={o.y + o.h} stroke={o.color} strokeWidth={o.strokeWidth} strokeLinecap="round" />
-          <path
-            d="M0,0 L-18,-9 L-18,9 Z"
-            fill={o.color}
-            transform={`translate(${o.x + o.w},${o.y + o.h}) rotate(${angle}) scale(${Math.max(0.7, (o.strokeWidth + 10) / 22)})`}
+          <line x1={a.x1} y1={a.y1} x2={a.shaftX} y2={a.shaftY} stroke={o.color} strokeWidth={o.strokeWidth} strokeLinecap="round" />
+          <polygon
+            points={a.head.map((p) => `${p.x},${p.y}`).join(" ")}
+            fill={o.color} stroke={o.color} strokeWidth={Math.max(2, o.strokeWidth * 0.35)} strokeLinejoin="round"
           />
         </g>
       );
@@ -619,7 +619,8 @@ function ObjectShapeInner({
     case "fill":
     case "highlight":
     case "callout": {
-      const fill = o.tool === "highlight" ? hexWithAlpha(o.color, 0.5) : o.fill;
+      // Fill and Highlight paint with the chosen colour; shapes use their fill.
+      const fill = o.tool === "highlight" ? hexWithAlpha(o.color, 0.5) : o.tool === "fill" ? o.color : o.fill;
       const stroke = o.tool === "highlight" || o.tool === "fill" ? "none" : o.color;
       const sw = o.tool === "highlight" || o.tool === "fill" ? 0 : o.strokeWidth;
       const content = (

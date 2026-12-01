@@ -29,7 +29,7 @@ export default function Inspector(props: Props) {
   const { doc, tool, selected, defaults, onDefaults, onSelected, cropActive } = props;
   const target = selected ?? defaults;
   const set = (patch: Partial<SceneObject>) => (selected ? onSelected(patch) : onDefaults(patch));
-  const showFill = ["shape", "callout", "fill", "text"].includes(selected?.tool ?? tool);
+  const showFill = ["shape", "callout", "text"].includes(selected?.tool ?? tool);
   const showShape = (selected?.tool ?? tool) === "shape";
   const showBlur = (selected?.tool ?? tool) === "blur";
   const showText = ["text", "callout"].includes(selected?.tool ?? tool);
@@ -91,7 +91,7 @@ export default function Inspector(props: Props) {
 
       <section className="insp-section">
         <div className="insp-row">
-          <div className="insp-label">Stroke color</div>
+          <div className="insp-label">{["fill", "highlight", "select"].includes(selected?.tool ?? tool) ? "Color" : "Stroke color"}</div>
           <input className="color-input" type="color" value={target.color ?? brand.blue} onChange={(e) => set({ color: e.target.value })} />
         </div>
         {showFill && (

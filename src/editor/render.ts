@@ -21,13 +21,27 @@ export function roundRectPath(g: CanvasRenderingContext2D, x: number, y: number,
   g.closePath();
 }
 
-function arrowHead(g: CanvasRenderingContext2D, x: number, y: number, angle: number, size: number) {
-  g.beginPath();
-  g.moveTo(x, y);
-  g.lineTo(x - size * Math.cos(angle - 0.42), y - size * Math.sin(angle - 0.42));
-  g.lineTo(x - size * Math.cos(angle + 0.42), y - size * Math.sin(angle + 0.42));
-  g.closePath();
-  g.fill();
+/**
+ * Arrow geometry shared by the canvas and the export: a bold, Snagit-style
+ * head that grows with the line thickness, and the shaft stopping inside the
+ * head so its round cap never pokes past the point.
+ */
+export function arrowGeom(o: SceneObject) {
+  const x1 = o.x, y1 = o.y, x2 = o.x + o.w, y2 = o.y + o.h;
+  const len = Math.hypot(x2 - x1, y2 - y1) || 1;
+  const ux = (x2 - x1) / len, uy = (y2 - y1) / len;
+  const headLen = Math.min(Math.max(44, o.strokeWidth * 7), len * 0.6);
+  const halfW = headLen * 0.55;
+  const bx = x2 - ux * headLen, by = y2 - uy * headLen; // middle of the head's base
+  return {
+    x1, y1,
+    shaftX: x2 - ux * headLen * 0.6, shaftY: y2 - uy * headLen * 0.6,
+    head: [
+      { x: x2, y: y2 },
+      { x: bx - uy * halfW, y: by + ux * halfW },
+      { x: bx + uy * halfW, y: by - ux * halfW },
+    ],
+  };
 }
 
 /** Composites the capture + annotations exactly as the canvas renders them. */
@@ -71,17 +85,22 @@ export async function renderComposite(doc: EditorDoc, objects = doc.objects): Pr
         break;
       }
       case "arrow": {
-        const x1 = o.x, y1 = o.y, x2 = o.x + o.w, y2 = o.y + o.h;
-        const angle = Math.atan2(y2 - y1, x2 - x1);
+        const a = arrowGeom(o);
         g.strokeStyle = o.color;
         g.lineWidth = o.strokeWidth;
         g.lineCap = "round";
         g.beginPath();
-        g.moveTo(x1, y1);
-        g.lineTo(x2, y2);
+        g.moveTo(a.x1, a.y1);
+        g.lineTo(a.shaftX, a.shaftY);
         g.stroke();
         g.fillStyle = o.color;
-        arrowHead(g, x2, y2, angle, Math.max(14, o.strokeWidth * 3.4));
+        g.lineJoin = "round";
+        g.lineWidth = Math.max(2, o.strokeWidth * 0.35);
+        g.beginPath();
+        a.head.forEach((p, i) => (i ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y)));
+        g.closePath();
+        g.fill();
+        g.stroke();
         break;
       }
       case "line": {
@@ -98,7 +117,8 @@ export async function renderComposite(doc: EditorDoc, objects = doc.objects): Pr
       case "callout":
       case "highlight":
       case "fill": {
-        g.fillStyle = o.tool === "highlight" ? hexWithAlpha(o.color, 0.5) : o.fill;
+        // Fill and Highlight paint with the chosen colour; shapes use their fill.
+        g.fillStyle = o.tool === "highlight" ? hexWithAlpha(o.color, 0.5) : o.tool === "fill" ? o.color : o.fill;
         g.strokeStyle = o.color;
         g.lineWidth = o.tool === "highlight" || o.tool === "fill" ? 0 : o.strokeWidth;
         if (o.tool === "highlight") g.globalCompositeOperation = "multiply";

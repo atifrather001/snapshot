@@ -61,7 +61,7 @@ export default function Library({ platform, onOpenCapture, onNewCapture, onOpenS
   };
 
   return (
-    <div className="app-window library">
+    <div className="app-window library-screen">
       <WindowChrome platform={platform} title="Snapshot — Library" />
 
       <header className="library-header">

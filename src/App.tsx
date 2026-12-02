@@ -81,7 +81,9 @@ export default function App() {
           onExit={() => { setDoc(null); setScreen("library"); }}
           onNewCapture={() => { setCaptureMode("all-in-one"); setCaptureOpen(true); }}
           onToast={showToast}
+          onOpenSettings={() => setSettingsOpen(true)}
         />
+        <SettingsModal open={settingsOpen} onClose={() => setSettingsOpen(false)} />
         <CaptureModal
           open={captureOpen}
           mode={captureMode}

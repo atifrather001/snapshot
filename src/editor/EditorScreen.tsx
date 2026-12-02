@@ -22,9 +22,10 @@ interface Props {
   onExit(): void;
   onNewCapture(): void;
   onToast(message: string): void;
+  onOpenSettings(): void;
 }
 
-export default function EditorScreen({ doc, platform, onExit, onNewCapture, onToast }: Props) {
+export default function EditorScreen({ doc, platform, onExit, onNewCapture, onToast, onOpenSettings }: Props) {
   const [state, dispatch] = useReducer(reducer, doc, initialState);
   const [defaults, setDefaults] = useState<Partial<SceneObject>>({
     color: brand.blue,
@@ -316,6 +317,7 @@ export default function EditorScreen({ doc, platform, onExit, onNewCapture, onTo
 
         <div className="tb-spacer" />
 
+        <button className="tb" onClick={onOpenSettings} title="Settings, shortcuts and About"><Icon.sliders size={17} /><span className="tb-text">Settings</span></button>
         <button className="tb" onClick={() => { void copy(); }} disabled={busy} title={`Copy All (${mod}C)`}><Icon.copy size={17} /><span className="tb-text">Copy</span></button>
         <button className="tb tb-save" onClick={() => { void save(); }} disabled={busy} title={`Save As (${mod}S)`}><Icon.save size={17} /><span className="tb-text">Save</span></button>
         <div className="share-wrap">

@@ -42,6 +42,13 @@ export default function EditorScreen({ doc, platform, onExit, onNewCapture, onTo
   const [highlightColor, setHighlightColor] = useState(HIGHLIGHT_YELLOW);
   const defaultsFor = (tool: ToolId): Partial<SceneObject> =>
     tool === "highlight" ? { ...defaults, color: highlightColor } : defaults;
+  // Captures from high-resolution (HiDPI) screens have more pixels, so new marks
+  // scale up with the image and look the same size on screen as on a 1x display.
+  const docScale = Math.max(1, Math.min(state.doc.width, state.doc.height) / 1100);
+  const drawDefaultsFor = (tool: ToolId): Partial<SceneObject> => {
+    const d = defaultsFor(tool);
+    return { ...d, strokeWidth: (d.strokeWidth ?? 6) * docScale, fontSize: Math.round((d.fontSize ?? 34) * docScale) };
+  };
   const setToolDefaults = (patch: Partial<SceneObject>) => {
     if (state.tool === "highlight" && patch.color) {
       setHighlightColor(patch.color);
@@ -246,7 +253,7 @@ export default function EditorScreen({ doc, platform, onExit, onNewCapture, onTo
     const { cx, cy } = visibleCenter();
     // Repeated clicks cascade so new annotations don't land on top of each other.
     const n = state.doc.objects.filter((o) => o.tool === id).length % 6;
-    const object = makeDropObject(id, cx + n * 28, cy + n * 28, state.doc, defaultsFor(id));
+    const object = makeDropObject(id, cx + n * 28 * docScale, cy + n * 28 * docScale, state.doc, drawDefaultsFor(id));
     dispatch({ type: "drop", object });
     if (id === "text" || id === "callout") dispatch({ type: "editText", id: object.id });
   };
@@ -393,7 +400,7 @@ export default function EditorScreen({ doc, platform, onExit, onNewCapture, onTo
             onEditText={(id) => dispatch({ type: "editText", id })}
             onBake={(image, add) => dispatch({ type: "bake", image, add })}
             onToast={toast}
-            defaults={defaultsFor(state.tool)}
+            defaults={drawDefaultsFor(state.tool)}
           />
           <footer className="statusbar">
             <span className="status-hint">

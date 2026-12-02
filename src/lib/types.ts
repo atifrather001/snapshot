@@ -61,6 +61,7 @@ export interface ShortcutState {
 }
 
 export interface SnapshotBridge {
+  showAbout?(): void;
   shortcuts?: {
     get(): Promise<ShortcutState>;
     set(action: string, accelerator: string): Promise<{ ok: boolean; error?: string; state: ShortcutState }>;

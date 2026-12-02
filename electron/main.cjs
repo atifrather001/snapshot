@@ -254,6 +254,7 @@ ipcMain.on("about:open", (_event, which) => {
 });
 ipcMain.on("about:copy", (_event, text) => clipboard.writeText(String(text || "")));
 ipcMain.on("about:close", () => aboutWindow?.close());
+ipcMain.on("about:show", () => showAbout());
 
 // --- Global capture shortcuts ---------------------------------------------------
 // Work system-wide, even when Snapshot is hidden in the menu bar / tray.

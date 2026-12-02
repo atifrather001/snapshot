@@ -1,4 +1,4 @@
-import { brand, canvasFonts, quickStyles, themeColors } from "../theme/tokens";
+import { brand, canvasFonts, extraColors, quickStyles, themeColors } from "../theme/tokens";
 import type { EditorDoc, SceneObject, ShapeKind, ToolId } from "../lib/types";
 import { Icon } from "../components/Icons";
 import { STAMPS, STAMP_CATEGORIES, stampMarkup } from "./stamps";
@@ -84,7 +84,12 @@ export default function Inspector(props: Props) {
         </div>
         <div className="swatch-grid theme-row">
           {themeColors.map((c) => (
-            <button key={c} className="swatch" style={{ background: c }} title={`Theme ${c}`} onClick={() => set({ color: c })} />
+            <button key={c} className={`swatch${(target.color ?? "") === c ? " active" : ""}`} style={{ background: c }} title={`NexaSecure ${c}`} onClick={() => set({ color: c })} />
+          ))}
+        </div>
+        <div className="swatch-grid theme-row">
+          {extraColors.map((c) => (
+            <button key={c} className={`swatch${(target.color ?? "") === c ? " active" : ""}`} style={{ background: c }} title={c} onClick={() => set({ color: c })} />
           ))}
         </div>
       </section>

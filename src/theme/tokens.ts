@@ -13,9 +13,12 @@ export const brand = {
 // NexaSecureAI brand colours (nexasecureai.com), offered as theme swatches.
 export const themeColors = ["#6E8137", "#628D44", "#121721", "#A9BE5E"] as const;
 
+// Extra row so the classic colours are always one click away.
+export const extraColors = ["#FFEA00", "#FF9F1C", "#00B8D9", "#FF4FA3"] as const;
+
 export const quickStyles = [
   "#E5484D", "#7B4DD6", "#1F7AE0", "#2FB344",
-  "#FFC21A", "#F2811D", "#1E242C", "#FFFFFF",
+  "#FFD60A", "#F2811D", "#1E242C", "#FFFFFF",
 ] as const;
 
 export const ui = {

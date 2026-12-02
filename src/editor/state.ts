@@ -32,7 +32,7 @@ export type Action =
 // Tools that drop a ready-made annotation onto the capture when clicked.
 export const DROP_TOOLS: ToolId[] = ["arrow", "line", "text", "highlight", "callout"];
 
-export const HIGHLIGHT_YELLOW = "#FFC21A";
+export const HIGHLIGHT_YELLOW = "#FFD60A";
 
 /** A default annotation for a drop tool, centred on (cx, cy) in document pixels. */
 export function makeDropObject(tool: ToolId, cx: number, cy: number, doc: { width: number; height: number }, defaults: Partial<SceneObject>): SceneObject {
@@ -70,7 +70,7 @@ export function makeDropObject(tool: ToolId, cx: number, cy: number, doc: { widt
     o.fill = defaults.fill && defaults.fill !== "transparent" ? defaults.fill : "#FFFFFF";
     o.strokeWidth = Math.min(o.strokeWidth, 4);
     o.text = "Text";
-    o.fontSize = 28;
+    o.fontSize = Math.round(28 * (defaults.fontSize ?? 34) / 34);
     return o;
   }
   // text

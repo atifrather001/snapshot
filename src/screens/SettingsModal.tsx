@@ -143,6 +143,7 @@ export default function SettingsModal({ open, onClose }: Props) {
         </div>
 
         <footer className="modal-foot">
+          {window.snapshot?.showAbout && <button className="ghost-btn" onClick={() => window.snapshot?.showAbout?.()}>About Snapshot</button>}
           {api && <button className="ghost-btn" onClick={() => { void api.reset().then((s) => { setState(s); setMessages({}); }); }}>Reset all to defaults</button>}
           <button className="primary-btn" onClick={onClose}>Done</button>
         </footer>

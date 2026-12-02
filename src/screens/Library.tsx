@@ -100,6 +100,7 @@ export default function Library({ platform, onOpenCapture, onNewCapture, onOpenS
           <button className="nav-btn"><Icon.folder size={19} /><span>Collections</span></button>
           <div className="rail-grow" />
           <button className="nav-btn" onClick={onOpenSettings}><Icon.sliders size={19} /><span>Settings</span></button>
+          {window.snapshot?.showAbout && <button className="nav-btn" onClick={() => window.snapshot?.showAbout?.()}><Icon.sparkle size={19} /><span>About</span></button>}
           <div className="rail-avatar" title="Local account">AR</div>
         </nav>
 

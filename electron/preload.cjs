@@ -18,6 +18,7 @@ contextBridge.exposeInMainWorld("snapshot", {
   libraryList: () => ipcRenderer.invoke("library:list"),
   librarySave: (payload) => ipcRenderer.invoke("library:save", payload),
   libraryOpenFolder: () => ipcRenderer.invoke("library:openFolder"),
+  showAbout: () => ipcRenderer.send("about:show"),
   shortcuts: {
     get: () => ipcRenderer.invoke("shortcuts:get"),
     set: (action, accelerator) => ipcRenderer.invoke("shortcuts:set", { action, accelerator }),

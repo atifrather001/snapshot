@@ -252,7 +252,7 @@ export default function CanvasStage(props: Props) {
           ? makeObject(tool, drag.sx, drag.sy, drag.w, drag.h, defaults)
           : makeObject(tool, box.x, box.y, box.w, box.h, defaults);
         if (tool === "shape") { o.shape = defaults.shape ?? "rounded"; o.fill = defaults.fill ?? "#FFFFFF"; }
-        if (tool === "callout") { o.shape = "rounded"; o.fill = defaults.fill && defaults.fill !== "transparent" ? defaults.fill : "#FFFFFF"; o.text = ""; o.fontSize = 28; }
+        if (tool === "callout") { o.shape = "rounded"; o.fill = defaults.fill && defaults.fill !== "transparent" ? defaults.fill : "#FFFFFF"; o.text = ""; o.fontSize = Math.round(28 * (defaults.fontSize ?? 34) / 34); }
         if (tool === "highlight") { o.color = defaults.color ?? HIGHLIGHT_YELLOW; o.fill = o.color; o.opacity = defaults.opacity ?? 100; }
         if (tool === "blur") o.blur = defaults.blur ?? 18;
         if (tool === "fill") o.shape = "rect";

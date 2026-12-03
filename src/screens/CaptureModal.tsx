@@ -20,6 +20,9 @@ interface CaptureTool {
   hint: string;
 }
 
+// Modes that start capturing as soon as the window opens.
+const DIRECT_MODES = ["region", "all-in-one", "scrolling", "text"];
+
 const CAPTURE_TOOLS: CaptureTool[] = [
   { id: "all-in-one", label: "All-in-One", icon: Icon.allInOne, hint: "One tool, every grab" },
   { id: "region", label: "Region", icon: Icon.region, hint: "Drag any area" },
@@ -39,16 +42,25 @@ export default function CaptureModal({ open, mode, onClose, onPicked, onSample, 
   // What the "select an area" panel is for while the screen overlay is up.
   const [picking, setPicking] = useState<"region" | "scrolling" | "text">("region");
   const [needsPermission, setNeedsPermission] = useState(false);
+  // Started from a main-screen button rather than from this picker.
+  const direct = useRef(false);
+  const closeIfDirect = () => { if (direct.current) { direct.current = false; onClose(); } };
+  // A direct start that ended with a message: show the picker under it.
+  const directEnded = () => { if (direct.current) { direct.current = false; setDirectFailed(true); } };
   const [areaKeys, setAreaKeys] = useState<string>("");
   useEffect(() => {
     if (!open) return;
     void window.snapshot?.shortcuts?.get().then((s) => setAreaKeys(prettyAccel(s.actions.find((a) => a.id === "allInOne")?.accelerator ?? "").join(" ")));
   }, [open]);
 
+  // A direct start (from a main-screen button) grabs the screen itself, and two
+  // screen reads at once make one of them fail, so the source list waits until
+  // that capture has ended without a result.
+  const [directFailed, setDirectFailed] = useState(false);
+  const waitForDirect = DIRECT_MODES.includes(mode) && !directFailed;
   useEffect(() => {
-    if (!open || showRegionPicker) return;
+    if (!open || showRegionPicker || waitForDirect) return;
     setSources(null);
-    setNote(null);
     if (!window.snapshot) return;
     let alive = true;
     setBusy(true);
@@ -58,7 +70,7 @@ export default function CaptureModal({ open, mode, onClose, onPicked, onSample, 
       .catch((err: unknown) => { if (alive) setNote(String(err)); })
       .finally(() => { if (alive) setBusy(false); });
     return () => { alive = false; };
-  }, [open, showRegionPicker]);
+  }, [open, showRegionPicker, waitForDirect]);
 
   const pick = async (source: CaptureSource) => {
     if (!window.snapshot) return;
@@ -104,11 +116,14 @@ export default function CaptureModal({ open, mode, onClose, onPicked, onSample, 
         setNote("Snapshot needs Screen Recording permission to capture. Turn it on for Snapshot in System Settings → Privacy & Security → Screen & System Audio Recording, then quit and reopen Snapshot.");
       } else if (result.error === "no-image") {
         setNote("The screen returned no image. Try again, or use the sample capture.");
+      } else {
+        closeIfDirect();
       }
     } catch (err) {
       setNote(`Region capture failed: ${String(err)}`);
     } finally {
       setShowRegionPicker(false);
+      directEnded();
     }
   };
 
@@ -136,11 +151,14 @@ export default function CaptureModal({ open, mode, onClose, onPicked, onSample, 
         setNote("The screen returned no image. Try again.");
       } else if (result.error) {
         setNote(result.error);
+      } else {
+        closeIfDirect();
       }
     } catch (err) {
       setNote(`Scrolling capture failed: ${String(err)}`);
     } finally {
       setShowRegionPicker(false);
+      directEnded();
     }
   };
 
@@ -153,7 +171,7 @@ export default function CaptureModal({ open, mode, onClose, onPicked, onSample, 
     setShowRegionPicker(true);
     try {
       const result = await window.snapshot.captureText();
-      if (result.canceled && !result.error) return;
+      if (result.canceled && !result.error) { closeIfDirect(); return; }
       if (result.error === "permission") {
         setNeedsPermission(true);
         setNote("Snapshot needs Screen Recording permission to read the screen. Turn it on for Snapshot in System Settings → Privacy & Security → Screen & System Audio Recording, then quit and reopen Snapshot.");
@@ -164,18 +182,31 @@ export default function CaptureModal({ open, mode, onClose, onPicked, onSample, 
       setNote(`Grab Text failed: ${String(err)}`);
     } finally {
       setShowRegionPicker(false);
+      directEnded();
     }
   };
 
-  // Opened straight into Scrolling or Grab Text (from Home): start right away.
+  // Opened from a capture button on the main screen: start right away, and
+  // close again if the capture is cancelled (Esc) instead of showing the picker.
   const autoStarted = useRef(false);
   useEffect(() => {
-    if (!open) { autoStarted.current = false; return; }
+    if (!open) { autoStarted.current = false; direct.current = false; setDirectFailed(false); return; }
     if (autoStarted.current || !window.snapshot) return;
-    if (mode === "scrolling") { autoStarted.current = true; void pickScrolling(); }
-    else if (mode === "text") { autoStarted.current = true; void pickText(); }
+    const start = mode === "scrolling" ? pickScrolling : mode === "text" ? pickText : mode === "region" || mode === "all-in-one" ? pickRegion : null;
+    if (!start) return;
+    autoStarted.current = true;
+    direct.current = true;
+    void start();
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, mode]);
+
+  // Esc closes the capture window.
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") { e.preventDefault(); onClose(); } };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open, onClose]);
 
   if (!open) return null;
 

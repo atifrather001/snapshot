@@ -97,7 +97,7 @@ export default function App() {
           doc={doc}
           platform={platform}
           onExit={() => { setDoc(null); setScreen("library"); }}
-          onNewCapture={() => { setCaptureMode("all-in-one"); setCaptureOpen(true); }}
+          onNewCapture={() => { setCaptureMode("choose"); setCaptureOpen(true); }}
           onToast={showToast}
           onOpenSettings={() => setSettingsOpen(true)}
           onGrabText={window.snapshot?.recognizeText ? (url) => { void grabTextFrom(url); } : undefined}
@@ -124,7 +124,8 @@ export default function App() {
         <Library
           platform={platform}
           onOpenCapture={openDoc}
-          onNewCapture={() => { setCaptureMode("all-in-one"); setCaptureOpen(true); }}
+          onNewCapture={() => { setCaptureMode("choose"); setCaptureOpen(true); }}
+          onCapture={(mode) => { setCaptureMode(mode); setCaptureOpen(true); }}
           onOpenSettings={() => setSettingsOpen(true)}
         />
       ) : (

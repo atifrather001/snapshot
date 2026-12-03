@@ -4,8 +4,9 @@ import Library from "./screens/Library";
 import EditorScreen from "./editor/EditorScreen";
 import CaptureModal from "./screens/CaptureModal";
 import SettingsModal from "./screens/SettingsModal";
+import TextResultModal from "./screens/TextResultModal";
 import { makeSampleCapture } from "./lib/sample";
-import type { EditorDoc } from "./lib/types";
+import type { EditorDoc, TextGrabResult } from "./lib/types";
 
 function detectPlatform(): string {
   const forced = new URLSearchParams(window.location.search).get("platform");
@@ -37,6 +38,8 @@ export default function App() {
   // Bumped on every new document so the editor remounts with the new capture
   // instead of keeping the previous image when a capture starts from the editor.
   const [docSeq, setDocSeq] = useState(0);
+  const [textResult, setTextResult] = useState<TextGrabResult | null>(null);
+  const [textBusy, setTextBusy] = useState(false);
 
   const showToast = useCallback((message: string) => {
     setToast(message);
@@ -61,6 +64,21 @@ export default function App() {
 
   // Captures started from the tray, app menu or global shortcut arrive here.
   useEffect(() => window.snapshot?.onCaptureResult?.((r) => { void openDoc(r.dataUrl, r.name); }), [openDoc]);
+  useEffect(() => window.snapshot?.onTextResult?.((r) => { setCaptureOpen(false); setTextResult(r); }), []);
+
+  const showText = useCallback((r: TextGrabResult) => { setCaptureOpen(false); setTextResult(r); }, []);
+  // Grab Text on an image that's already open in the editor.
+  const grabTextFrom = useCallback(async (dataUrl: string) => {
+    if (!window.snapshot?.recognizeText) return;
+    setTextBusy(true);
+    try { setTextResult(await window.snapshot.recognizeText(dataUrl)); }
+    catch (err) { setTextResult({ ok: false, error: String(err) }); }
+    finally { setTextBusy(false); }
+  }, []);
+  const grabMore = useCallback(() => { setTextResult(null); setCaptureMode("text"); setCaptureOpen(true); }, []);
+  const textModal = (
+    <TextResultModal result={textResult} busy={textBusy} onClose={() => { setTextResult(null); setTextBusy(false); }} onAgain={window.snapshot ? grabMore : undefined} />
+  );
 
   // Deep links for manual QA: ?screen=editor opens the sample, ?screen=capture
   // opens the capture picker. Harmless in the desktop build.
@@ -82,6 +100,7 @@ export default function App() {
           onNewCapture={() => { setCaptureMode("all-in-one"); setCaptureOpen(true); }}
           onToast={showToast}
           onOpenSettings={() => setSettingsOpen(true)}
+          onGrabText={window.snapshot?.recognizeText ? (url) => { void grabTextFrom(url); } : undefined}
         />
         <SettingsModal open={settingsOpen} onClose={() => setSettingsOpen(false)} />
         <CaptureModal
@@ -91,7 +110,9 @@ export default function App() {
           onPicked={(url, name) => { void openDoc(url, name); }}
           onSample={() => { void loadSample(); }}
           onError={showToast}
+          onText={showText}
         />
+        {textModal}
         {toast && <div className="toast">{toast}</div>}
       </>
     );
@@ -125,7 +146,9 @@ export default function App() {
         onPicked={(url, name) => { void openDoc(url, name); }}
         onSample={() => { void loadSample(); }}
         onError={showToast}
+        onText={showText}
       />
+      {textModal}
       {toast && <div className="toast">{toast}</div>}
     </>
   );

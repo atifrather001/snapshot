@@ -1,7 +1,7 @@
-import { useEffect, useState, type ReactElement } from "react";
+import { useEffect, useRef, useState, type ReactElement } from "react";
 import { Icon } from "../components/Icons";
 import { prettyAccel } from "./SettingsModal";
-import type { CaptureSource } from "../lib/types";
+import type { CaptureSource, TextGrabResult } from "../lib/types";
 
 interface Props {
   open: boolean;
@@ -10,6 +10,7 @@ interface Props {
   onPicked(dataUrl: string, name: string): void;
   onSample(): void;
   onError(message: string): void;
+  onText(result: TextGrabResult): void;
 }
 
 interface CaptureTool {
@@ -29,12 +30,14 @@ const CAPTURE_TOOLS: CaptureTool[] = [
   { id: "text", label: "Grab Text", icon: Icon.grabText, hint: "OCR any text" },
 ];
 
-export default function CaptureModal({ open, mode, onClose, onPicked, onSample, onError }: Props) {
+export default function CaptureModal({ open, mode, onClose, onPicked, onSample, onError, onText }: Props) {
   const [sources, setSources] = useState<CaptureSource[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const [grabbing, setGrabbing] = useState<string | null>(null);
   const [showRegionPicker, setShowRegionPicker] = useState(false);
+  // What the "select an area" panel is for while the screen overlay is up.
+  const [picking, setPicking] = useState<"region" | "scrolling" | "text">("region");
   const [needsPermission, setNeedsPermission] = useState(false);
   const [areaKeys, setAreaKeys] = useState<string>("");
   useEffect(() => {
@@ -56,8 +59,6 @@ export default function CaptureModal({ open, mode, onClose, onPicked, onSample, 
       .finally(() => { if (alive) setBusy(false); });
     return () => { alive = false; };
   }, [open, showRegionPicker]);
-
-  if (!open) return null;
 
   const pick = async (source: CaptureSource) => {
     if (!window.snapshot) return;
@@ -87,6 +88,7 @@ export default function CaptureModal({ open, mode, onClose, onPicked, onSample, 
     if (!window.snapshot) return;
     setNote(null);
     setNeedsPermission(false);
+    setPicking("region");
     setShowRegionPicker(true);
     try {
       const result = await window.snapshot.captureRegion();
@@ -110,30 +112,72 @@ export default function CaptureModal({ open, mode, onClose, onPicked, onSample, 
     }
   };
 
+  // Scrolling: drag around the part that scrolls, then scroll it; Snapshot
+  // stitches the frames into one tall image.
   const pickScrolling = async () => {
-    if (!window.snapshot || !sources) return;
-    const screenSource = sources.find((s) => s.kind === "screen");
-    if (!screenSource) {
-      setNote("No screen source available for scrolling capture.");
-      return;
-    }
-    setBusy(true);
-    setGrabbing("scrolling");
+    if (!window.snapshot) return;
+    setNote(null);
+    setNeedsPermission(false);
+    setPicking("scrolling");
+    setShowRegionPicker(true);
     try {
-      const result = await window.snapshot.captureScrolling(screenSource.id, { scrollCount: 5, scrollDelta: 300, delayMs: 400 });
-      if (!result.ok || !result.thumbnails?.length) {
-        setNote("Scrolling capture returned no images.");
+      const result = await window.snapshot.captureScrolling();
+      if (result.ok && result.dataUrl) {
+        const ts = new Date().toISOString().slice(0, 19).replace(/:/g, "-");
+        const fileName = `Snapshot Scrolling ${ts}.png`;
+        await window.snapshot.librarySave({ dataUrl: result.dataUrl, name: fileName });
+        onPicked(result.dataUrl, fileName);
         return;
       }
-      // Use the first frame; in a full implementation these would be stitched together
-      onPicked(result.thumbnails[0], `${result.name ?? "Scrolling Capture"}.png`);
+      if (result.error === "permission") {
+        setNeedsPermission(true);
+        setNote("Snapshot needs Screen Recording permission to capture. Turn it on for Snapshot in System Settings → Privacy & Security → Screen & System Audio Recording, then quit and reopen Snapshot.");
+      } else if (result.error === "no-image") {
+        setNote("The screen returned no image. Try again.");
+      } else if (result.error) {
+        setNote(result.error);
+      }
     } catch (err) {
       setNote(`Scrolling capture failed: ${String(err)}`);
     } finally {
-      setBusy(false);
-      setGrabbing(null);
+      setShowRegionPicker(false);
     }
   };
+
+  // Grab Text: drag around some text; it's read on the device and copied.
+  const pickText = async () => {
+    if (!window.snapshot) return;
+    setNote(null);
+    setNeedsPermission(false);
+    setPicking("text");
+    setShowRegionPicker(true);
+    try {
+      const result = await window.snapshot.captureText();
+      if (result.canceled && !result.error) return;
+      if (result.error === "permission") {
+        setNeedsPermission(true);
+        setNote("Snapshot needs Screen Recording permission to read the screen. Turn it on for Snapshot in System Settings → Privacy & Security → Screen & System Audio Recording, then quit and reopen Snapshot.");
+        return;
+      }
+      onText(result);
+    } catch (err) {
+      setNote(`Grab Text failed: ${String(err)}`);
+    } finally {
+      setShowRegionPicker(false);
+    }
+  };
+
+  // Opened straight into Scrolling or Grab Text (from Home): start right away.
+  const autoStarted = useRef(false);
+  useEffect(() => {
+    if (!open) { autoStarted.current = false; return; }
+    if (autoStarted.current || !window.snapshot) return;
+    if (mode === "scrolling") { autoStarted.current = true; void pickScrolling(); }
+    else if (mode === "text") { autoStarted.current = true; void pickText(); }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, mode]);
+
+  if (!open) return null;
 
   const captureBrowserScreen = async () => {
     setBusy(true);
@@ -179,10 +223,26 @@ export default function CaptureModal({ open, mode, onClose, onPicked, onSample, 
 
           {showRegionPicker && (
             <div className="region-instructions">
-              <div className="region-icon"><Icon.region size={32} /></div>
-              <h3>Select an area</h3>
-              <p>Drag across any part of your screen to capture just that region. Press Esc to cancel.</p>
-              <div className="region-shortcut">{areaKeys ? `${areaKeys}  ·  ` : ""}Drag to select</div>
+              <div className="region-icon">{picking === "scrolling" ? <Icon.scrolling size={32} /> : picking === "text" ? <Icon.grabText size={32} /> : <Icon.region size={32} />}</div>
+              {picking === "scrolling" ? (
+                <>
+                  <h3>Scrolling capture</h3>
+                  <p>Drag around the part of the window that scrolls, then scroll it down with the mouse wheel or trackpad. Snapshot joins it into one tall image. Click Done on the bar when you reach the end, or press Esc to cancel.</p>
+                  <div className="region-shortcut">Drag, then scroll down slowly</div>
+                </>
+              ) : picking === "text" ? (
+                <>
+                  <h3>Grab Text</h3>
+                  <p>Drag around the text you want. Snapshot reads it on this device and copies it to the clipboard. Press Esc to cancel.</p>
+                  <div className="region-shortcut">Drag around the text</div>
+                </>
+              ) : (
+                <>
+                  <h3>Select an area</h3>
+                  <p>Drag across any part of your screen to capture just that region. Press Esc to cancel.</p>
+                  <div className="region-shortcut">{areaKeys ? `${areaKeys}  ·  ` : ""}Drag to select</div>
+                </>
+              )}
             </div>
           )}
 
@@ -200,6 +260,8 @@ export default function CaptureModal({ open, mode, onClose, onPicked, onSample, 
                         // All-in-One: drag to select any area.
                         if (t.id === "region" || t.id === "all-in-one") { void pickRegion(); }
                         else if (t.id === "scrolling") { void pickScrolling(); }
+                        else if (t.id === "text") { void pickText(); }
+                        else if (t.id === "video") { setNote("Video recording isn't available yet."); }
                         else if (t.id === "window") {
                           const win = sources.find((s) => s.kind === "window");
                           if (win) void pick(win); else setNote("No other windows are open to capture.");

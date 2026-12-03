@@ -22,3 +22,6 @@ npm-debug.log*
 Thumbs.db
 .vscode/
 .idea/
+
+# Built helpers (npm run build:ocr)
+electron/bin/

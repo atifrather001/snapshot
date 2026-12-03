@@ -6,8 +6,9 @@ Screen capture and markup for macOS and Windows, by **NexaSecure Cloud and AI**.
 
 ## What it does
 
-* **Capture**: select an area (All-in-One), the whole screen or a single window, from the app,
-  the menu bar / tray icon, or a global shortcut that works from any app.
+* **Capture**: select an area (All-in-One), the whole screen, a single window or a long
+  scrolling area, from the app, the menu bar / tray icon, or a global shortcut that works from any app.
+* **Grab Text**: copy the text from any part of the screen (read on your computer, nothing uploaded).
 * **Mark up**: arrows, lines, shapes, callouts with text and an aimable pointer, text boxes,
   numbered steps, blur, highlight, spotlight, magnify, cut out, fill, a 54-stamp library,
   eraser, crop and resize. Every mark stays editable.
@@ -40,9 +41,25 @@ Capture shortcuts work from any app and can be changed in **Settings** (bottom o
 | Select an area (All-in-One) | ⌘ ⇧ A | Ctrl+Shift+A |
 | Fullscreen | ⌘ ⇧ ⌥ F | Ctrl+Shift+Alt+F |
 | Front window | ⌘ ⇧ ⌥ W | Ctrl+Shift+Alt+W |
+| Scrolling capture | ⌘ ⇧ ⌥ S | Ctrl+Shift+Alt+S |
+| Grab Text | ⌘ ⇧ ⌥ T | Ctrl+Shift+Alt+T |
 
-Snapshot won't let you pick keys that Snagit or the OS already use for screenshots (Print Screen,
-Ctrl+Shift+C, Win+Shift+S, ⌘ ⇧ 3/4/5), so it can run alongside other capture tools.
+Snapshot won't let you pick keys that other capture tools or the OS already use for screenshots
+(Print Screen, Ctrl+Shift+C, ⇧ ⌘ O, Win+Shift+S, ⌘ ⇧ 3/4/5), so it can run alongside them.
+
+### Scrolling capture
+
+Drag around the part of a window that scrolls (a web page, a chat, a long document), then scroll it
+down with the mouse wheel or trackpad. Snapshot watches the area, finds how far the content moved
+each time and joins the pieces into one tall image. A sticky header or footer appears once, at the
+top or bottom. Click **Done** on the bar under the area when you reach the end (or **Cancel** / Esc).
+If you scroll too fast the bar says so; scroll back up a little and carry on.
+
+### Grab Text
+
+Drag around any text on screen. Snapshot reads it **on your computer** (Apple's Vision framework on
+macOS 13+, the OCR engine built into Windows 10/11), copies it to the clipboard and shows it so you
+can edit and copy it again. **Grab Text** in the editor reads the text in an open capture.
 
 In the editor: `V` move · `G` selection · `A` arrow · `L` line · `R` shape · `C` callout · `T` text ·
 `N` step · `B` blur · `H` highlight · `S` spotlight · `M` magnify · `X` cut out · `F` fill · `P` stamp ·
@@ -73,6 +90,9 @@ the build is ad-hoc signed.
 electron/main.cjs          windows, capture, global shortcuts, tray, library, About
 electron/preload.cjs       the narrow bridge between the app and the system
 electron/about.html        About window
+electron/stitch.js         scrolling capture: matches frames and joins them (test: npm run test:stitch)
+electron/scrollCapture.html the bar shown during a scrolling capture; watches the screen and stitches
+electron/ocr/              Grab Text helpers: mac-ocr.swift (Vision, built by npm run build:ocr), win-ocr.ps1
 src/screens/               Home, Library, capture picker, Settings
 src/editor/                editor state, canvas, export renderer, inspector, stamps
 src/theme/tokens.ts        colours and fonts

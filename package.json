@@ -1,7 +1,7 @@
 {
   "name": "nexasecure-snapshot",
   "private": true,
-  "version": "1.7.6",
+  "version": "1.8.1",
   "description": "Snapshot: screen capture and markup for macOS and Windows, by NexaSecure Cloud and AI.",
   "author": "NexaSecure Cloud and AI",
   "repository": {
@@ -18,9 +18,11 @@
     "preview": "vite preview --host 127.0.0.1 --port 4178 --strictPort",
     "desktop": "npm run build && electron .",
     "desktop:dev": "VITE_DEV_SERVER_URL=http://127.0.0.1:5178 electron .",
-    "dist:mac": "npm run build && electron-builder --mac --arm64 --x64",
+    "dist:mac": "npm run build && npm run build:ocr && electron-builder --mac --arm64 --x64",
     "dist:win": "npm run build && electron-builder --win --x64",
-    "dist:all": "npm run build && electron-builder --mac --arm64 --x64 && electron-builder --win --x64"
+    "dist:all": "npm run build && npm run build:ocr && electron-builder --mac --arm64 --x64 && electron-builder --win --x64",
+    "build:ocr": "node scripts/build-ocr.cjs",
+    "test:stitch": "node scripts/stitch-test.cjs"
   },
   "dependencies": {
     "@fontsource/barlow-condensed": "^5.2.5",
@@ -46,7 +48,8 @@
     "productName": "Snapshot",
     "files": [
       "dist/**/*",
-      "electron/**/*"
+      "electron/**/*",
+      "!electron/ocr/*.swift"
     ],
     "directories": {
       "output": "release"
@@ -70,7 +73,13 @@
         "nsis",
         "portable"
       ],
-      "icon": "build/icon.png"
+      "icon": "build/icon.png",
+      "files": [
+        "dist/**/*",
+        "electron/**/*",
+        "!electron/ocr/*.swift",
+        "!electron/bin/**"
+      ]
     },
     "nsis": {
       "oneClick": false,
@@ -81,6 +90,10 @@
       "artifactName": "${productName}-Portable-${version}-${arch}.${ext}"
     },
     "copyright": "© 2026 NexaSecure Cloud and AI",
-    "afterPack": "scripts/sign-local.cjs"
+    "afterPack": "scripts/sign-local.cjs",
+    "asarUnpack": [
+      "electron/bin/**",
+      "electron/ocr/**"
+    ]
   }
 }

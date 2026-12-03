@@ -60,6 +60,15 @@ export interface ShortcutState {
   platform: string;
 }
 
+export interface TextGrabResult {
+  ok: boolean;
+  text?: string;
+  lines?: Array<{ text: string; x: number; y: number; w: number; h: number }>;
+  image?: string; // the grabbed area, when it came from a screen selection
+  canceled?: boolean;
+  error?: string;
+}
+
 export interface SnapshotBridge {
   showAbout?(): void;
   shortcuts?: {
@@ -75,7 +84,10 @@ export interface SnapshotBridge {
   captureRegion(): Promise<{ ok: boolean; dataUrl?: string; name?: string; size?: { width: number; height: number }; canceled?: boolean; error?: "permission" | "no-image" }>;
   capturePermission(): Promise<{ status: string }>;
   openPermissionSettings(): Promise<{ opened: boolean }>;
-  captureScrolling(sourceId: string, opts?: { scrollCount?: number; scrollDelta?: number; delayMs?: number }): Promise<{ ok: boolean; thumbnails: string[]; name: string | null; size?: { width: number; height: number }; count: number }>;
+  captureScrolling(): Promise<{ ok: boolean; dataUrl?: string; size?: { width: number; height: number }; frames?: number; canceled?: boolean; error?: string }>;
+  captureText(): Promise<TextGrabResult>;
+  recognizeText(dataUrl: string): Promise<TextGrabResult>;
+  onTextResult?(cb: (r: TextGrabResult) => void): () => void;
   savePng(p: { dataUrl: string; suggestedName?: string }): Promise<{ saved: boolean; filePath?: string }>;
   copyImage(dataUrl: string): Promise<{ copied: boolean }>;
   reveal(target: string): Promise<{ revealed: boolean }>;

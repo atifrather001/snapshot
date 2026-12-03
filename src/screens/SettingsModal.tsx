@@ -137,8 +137,8 @@ export default function SettingsModal({ open, onClose }: Props) {
             </div>
           )}
           <p className="settings-note">
-            Running Snagit too? Its shortcuts ({isMac ? "⌃ ⇧ C" : "Print Screen"}) are left alone, and Snapshot won't let you pick them.
-            macOS screenshot keys (⌘ ⇧ 3, 4 and 5) are protected as well.
+            Running another capture app too? The usual capture keys ({isMac ? "⌃ ⇧ C, ⇧ ⌘ O" : "Print Screen"}) are left alone, and Snapshot won't let you pick them.
+            {isMac ? "macOS screenshot keys (⌘ ⇧ 3, 4 and 5) are protected as well." : "Windows screenshot keys (Win+Shift+S, Print Screen) are protected as well."}
           </p>
         </div>
 

@@ -2,6 +2,7 @@
 const { app, BrowserWindow, ipcMain, desktopCapturer, dialog, clipboard, nativeImage, shell, screen, systemPreferences, Tray, Menu, globalShortcut } = require("electron");
 const path = require("node:path");
 const fs = require("node:fs/promises");
+const os = require("node:os");
 
 // --- Region selection ------------------------------------------------------
 // Flow: hide Snapshot, freeze-frame the display under the cursor, show a
@@ -44,7 +45,9 @@ function finishRegion(result) {
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
-async function startRegionCapture() {
+// opts.hint: text shown on the overlay. opts.keepHidden: leave Snapshot hidden
+// after a successful selection (scrolling capture carries on without it).
+async function startRegionCapture(opts = {}) {
   if (regionPending) finishRegion({ ok: false, canceled: true });
 
   if (screenPermission() === "denied" || screenPermission() === "restricted") {
@@ -65,7 +68,11 @@ async function startRegionCapture() {
   }
 
   return new Promise((done) => {
-    const resolve = (result) => { if (!result.ok) restore(); else showMainWindow(); done(result); };
+    const resolve = (result) => {
+      if (!result.ok) restore();
+      else if (!opts.keepHidden) showMainWindow();
+      done({ ...result, display, hadMain });
+    };
     regionPending = { resolve, image, display };
     const { x, y, width, height } = display.bounds;
     regionWindow = new BrowserWindow({
@@ -94,7 +101,7 @@ async function startRegionCapture() {
     regionWindow.on("closed", () => { regionWindow = null; if (regionPending) finishRegion({ ok: false, canceled: true }); });
     regionWindow.webContents.once("did-finish-load", () => {
       if (!regionWindow) return;
-      regionWindow.webContents.send("region:init", { image: image.toDataURL() });
+      regionWindow.webContents.send("region:init", { image: image.toDataURL(), hint: opts.hint || null });
       regionWindow.show();
       regionWindow.focus();
     });
@@ -118,7 +125,11 @@ ipcMain.handle("region:done", (_event, sel) => {
   const height = Math.min(size.height - top, Math.round(sel.height * fy));
   if (width < 2 || height < 2) { finishRegion({ ok: false, canceled: true }); return; }
   const cropped = pending.image.crop({ x: left, y: top, width, height });
-  finishRegion({ ok: true, dataUrl: cropped.toDataURL(), name: "Region Capture.png", size: { width, height } });
+  // The same area in screen points, for capture modes that keep watching it.
+  const rect = {
+    x: disp.x + left / fx, y: disp.y + top / fy, width: width / fx, height: height / fy,
+  };
+  finishRegion({ ok: true, dataUrl: cropped.toDataURL(), name: "Region Capture.png", size: { width, height }, rect });
 });
 
 ipcMain.on("region:cancel", () => finishRegion({ ok: false, canceled: true }));
@@ -258,22 +269,28 @@ ipcMain.on("about:show", () => showAbout());
 
 // --- Global capture shortcuts ---------------------------------------------------
 // Work system-wide, even when Snapshot is hidden in the menu bar / tray.
-// Defaults avoid Snagit's (Control+Shift+C on Mac, Print Screen on Windows) so
+// Defaults avoid the keys other capture apps use (Control+Shift+C and
+// Shift+Command+O on Mac, Print Screen on Windows) so
 // both apps can run side by side.
 const SHORTCUT_ACTIONS = {
   allInOne: { label: "All-in-One (select an area)", run: () => captureRegionFromBackground() },
   fullscreen: { label: "Fullscreen", run: () => captureScreenFromBackground() },
   window: { label: "Front window", run: () => captureWindowFromBackground() },
+  scrolling: { label: "Scrolling capture", run: () => captureScrollingFromBackground() },
+  grabText: { label: "Grab text (copy text from the screen)", run: () => grabTextFromBackground() },
 };
 const DEFAULT_SHORTCUTS = {
   allInOne: "CommandOrControl+Shift+A",
   fullscreen: "CommandOrControl+Shift+Alt+F",
   window: "CommandOrControl+Shift+Alt+W",
+  scrolling: "CommandOrControl+Shift+Alt+S",
+  grabText: "CommandOrControl+Shift+Alt+T",
 };
 // Keys we refuse or warn about. Values are shown to the user.
 const RESERVED_SHORTCUTS = {
-  "Control+Shift+C": "Snagit's capture shortcut",
-  "PrintScreen": "Snagit (Windows capture key)",
+  "Control+Shift+C": "another capture app (capture)",
+  "Command+Shift+O": "another capture app (grab text)",
+  "PrintScreen": "the Windows capture key",
   "Command+Shift+3": "macOS screenshot of the screen",
   "Command+Shift+4": "macOS screenshot of a selection",
   "Command+Shift+5": "macOS Screenshot app",
@@ -285,7 +302,7 @@ const RESERVED_SHORTCUTS = {
   "Control+C": "Copy", "Control+V": "Paste", "Control+X": "Cut", "Control+Z": "Undo", "Control+A": "Select all",
   "Control+S": "Save", "Alt+F4": "Close window", "Alt+Tab": "Window switcher",
   "Super+Shift+S": "Windows Snipping Tool", "Super+PrintScreen": "Windows screenshot to file",
-  "Alt+PrintScreen": "Windows screenshot of the active window", "Control+PrintScreen": "Snagit / screenshot tools",
+  "Alt+PrintScreen": "Windows screenshot of the active window", "Control+PrintScreen": "screenshot tools",
 };
 let shortcuts = { ...DEFAULT_SHORTCUTS };
 let shortcutStatus = {}; // action -> "ok" | "taken" | "off"
@@ -428,6 +445,8 @@ function buildTrayMenu() {
     { label: "Capture Area (All-in-One)", accelerator: shortcuts.allInOne || undefined, click: () => { void captureRegionFromBackground(); } },
     { label: "Capture Fullscreen", accelerator: shortcuts.fullscreen || undefined, click: () => { void captureScreenFromBackground(); } },
     { label: "Capture Front Window", accelerator: shortcuts.window || undefined, click: () => { void captureWindowFromBackground(); } },
+    { label: "Scrolling Capture", accelerator: shortcuts.scrolling || undefined, click: () => { void captureScrollingFromBackground(); } },
+    { label: "Grab Text", accelerator: shortcuts.grabText || undefined, click: () => { void grabTextFromBackground(); } },
     { type: "separator" },
     { label: "Open Snapshot", click: showMainWindow },
     { label: "Open Captures Folder", click: async () => { const dir = await ensureLibraryDir(); shell.openPath(dir); } },
@@ -465,6 +484,8 @@ function buildAppMenu() {
         { label: "Capture Area (All-in-One)", accelerator: shortcuts.allInOne || undefined, click: () => { void captureRegionFromBackground(); } },
         { label: "Capture Fullscreen", accelerator: shortcuts.fullscreen || undefined, click: () => { void captureScreenFromBackground(); } },
         { label: "Capture Front Window", accelerator: shortcuts.window || undefined, click: () => { void captureWindowFromBackground(); } },
+        { label: "Scrolling Capture", accelerator: shortcuts.scrolling || undefined, click: () => { void captureScrollingFromBackground(); } },
+        { label: "Grab Text", accelerator: shortcuts.grabText || undefined, click: () => { void grabTextFromBackground(); } },
         { label: "Open Captures Folder", click: async () => { const dir = await ensureLibraryDir(); shell.openPath(dir); } },
         ...(isMac ? [] : [{ type: "separator" }, { label: "Exit", click: () => { isQuitting = true; app.quit(); } }]),
       ],
@@ -584,57 +605,200 @@ ipcMain.handle("capture:grab", async (_event, sourceId) => {
 ipcMain.handle("capture:region", () => startRegionCapture());
 
 // --- Scrolling capture -------------------------------------------------------
-ipcMain.handle("capture:scrolling", async (_event, sourceId, { scrollCount = 5, scrollDelta = 300, delayMs = 400 } = {}) => {
-  const primary = screen.getPrimaryDisplay();
-  const scale = primary.scaleFactor || 1;
-  const fullWidth = Math.round(primary.size.width * scale);
-  const fullHeight = Math.round(primary.size.height * scale);
+// The user drags around the part of a window that scrolls, then scrolls it
+// with the wheel or trackpad. A small toolbar window watches that area through
+// a live screen stream, matches each new frame against the last one to find how
+// far the content moved, and stitches the new rows onto one tall image.
+// Snapshot's own toolbar and outline are hidden from screen capture
+// (setContentProtection), so they never end up in the picture.
+let scrollSession = null; // { toolbar, border, resolve, rect, display }
 
-  const sources = await desktopCapturer.getSources({
-    types: ["screen", "window"],
-    thumbnailSize: { width: fullWidth, height: fullHeight },
-    fetchWindowIcons: false,
-  });
-  const match = sources.find((s) => s.id === sourceId);
-  if (!match || match.thumbnail.isEmpty()) return { ok: false, thumbnail: null, name: null };
+async function screenSourceIdFor(display) {
+  const sources = await desktopCapturer.getSources({ types: ["screen"], thumbnailSize: { width: 1, height: 1 }, fetchWindowIcons: false });
+  const index = screen.getAllDisplays().findIndex((d) => d.id === display.id);
+  const match = sources.find((s) => s.display_id && String(s.display_id) === String(display.id))
+    || (index >= 0 && sources.length === screen.getAllDisplays().length ? sources[index] : null)
+    || sources[0];
+  return match ? match.id : null;
+}
 
-  // First frame
-  const images = [match.thumbnail.toDataURL()];
-  let scrolled = 0;
+function finishScrolling(result) {
+  const session = scrollSession;
+  scrollSession = null;
+  try { globalShortcut.unregister("Escape"); } catch { /* not registered */ }
+  if (!session) return;
+  for (const w of [session.toolbar, session.border]) if (w && !w.isDestroyed()) w.destroy();
+  session.resolve(result);
+}
 
-  while (scrolled < scrollCount - 1) {
-    // Scroll down in the primary display
-    const displayId = primary.id.toString();
-    // Note: desktopCapturer captures static frames; scrolling requires moving the
-    // viewport via the OS. We simulate by capturing sequential full-screen frames
-    // after a small scroll gesture.
-    await new Promise((r) => setTimeout(r, delayMs));
+const SCROLL_BAR = { width: 460, height: 58 };
 
-    const nextSources = await desktopCapturer.getSources({
-      types: ["screen", "window"],
-      thumbnailSize: { width: fullWidth, height: fullHeight },
-      fetchWindowIcons: false,
+async function startScrollingCapture() {
+  if (scrollSession) finishScrolling({ ok: false, canceled: true });
+  const region = await startRegionCapture({ hint: "Drag around the part of the window that scrolls", keepHidden: true });
+  if (!region.ok || !region.rect) return region;
+  const { display, rect, hadMain } = region;
+  const sourceId = await screenSourceIdFor(display).catch(() => null);
+  if (!sourceId) { if (hadMain) showMainWindow(); return { ok: false, error: "no-image" }; }
+
+  return new Promise((done) => {
+    const resolve = (result) => { if (!result.ok && hadMain) showMainWindow(); done(result); };
+    const r = { x: Math.round(rect.x), y: Math.round(rect.y), width: Math.round(rect.width), height: Math.round(rect.height) };
+
+    // Outline just outside the area, click-through.
+    const pad = 4;
+    const border = new BrowserWindow({
+      x: r.x - pad, y: r.y - pad, width: r.width + pad * 2, height: r.height + pad * 2,
+      frame: false, transparent: true, resizable: false, movable: false, focusable: false,
+      skipTaskbar: true, hasShadow: false, show: false, enableLargerThanScreen: true,
+      webPreferences: { contextIsolation: true, nodeIntegration: false },
     });
-    const nextMatch = nextSources.find((s) => s.id === sourceId);
-    if (!nextMatch || nextMatch.thumbnail.isEmpty()) break;
+    border.setIgnoreMouseEvents(true);
+    border.setContentProtection(true);
+    border.setAlwaysOnTop(true, "screen-saver");
+    if (isMac) border.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true });
+    border.loadURL("data:text/html," + encodeURIComponent(`<html><body style="margin:0;background:transparent;overflow:hidden"><div style="position:fixed;inset:0;border:${pad - 1}px solid #6E8137;border-radius:3px;box-shadow:0 0 0 1px rgba(0,0,0,.35)"></div></body></html>`));
+    border.once("ready-to-show", () => border.showInactive());
 
-    const nextData = nextMatch.thumbnail.toDataURL();
-    if (nextData === images[images.length - 1]) break; // no change = reached bottom
+    // Toolbar: below the area if it fits, else above, else inside at the bottom.
+    const work = display.workArea;
+    const bw = SCROLL_BAR.width, bh = SCROLL_BAR.height;
+    let bx = Math.round(Math.min(Math.max(work.x + 8, r.x + r.width / 2 - bw / 2), work.x + work.width - bw - 8));
+    let by;
+    if (r.y + r.height + pad + 10 + bh <= work.y + work.height) by = r.y + r.height + pad + 10;
+    else if (r.y - pad - 10 - bh >= work.y) by = r.y - pad - 10 - bh;
+    else by = r.y + r.height - bh - 16;
+    const toolbar = new BrowserWindow({
+      x: bx, y: by, width: bw, height: bh,
+      frame: false, transparent: true, resizable: false, movable: true, minimizable: false, maximizable: false,
+      fullscreenable: false, skipTaskbar: true, hasShadow: true, show: false,
+      webPreferences: { preload: path.join(__dirname, "scrollPreload.cjs"), contextIsolation: true, nodeIntegration: false, backgroundThrottling: false },
+    });
+    toolbar.setContentProtection(true);
+    toolbar.setAlwaysOnTop(true, "screen-saver");
+    if (isMac) toolbar.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true });
+    toolbar.on("closed", () => { if (scrollSession && scrollSession.toolbar === toolbar) finishScrolling({ ok: false, canceled: true }); });
+    toolbar.webContents.once("did-finish-load", () => {
+      toolbar.webContents.send("scroll:init", {
+        sourceId,
+        display: { bounds: display.bounds, scaleFactor: display.scaleFactor || 1 },
+        rect: r,
+        platform: process.platform,
+      });
+      // Don't take focus: the window being captured should keep it.
+      toolbar.showInactive();
+    });
+    toolbar.loadFile(path.join(__dirname, "scrollCapture.html"));
 
-    images.push(nextData);
-    scrolled += 1;
-  }
+    scrollSession = { toolbar, border, resolve, rect: r, display };
+    try { globalShortcut.register("Escape", () => finishScrolling({ ok: false, canceled: true })); } catch { /* taken */ }
+  });
+}
 
-  // Stitch images vertically (simple concat - actual stitching would need overlap detection)
-  const canvas = null; // stitched client-side via the renderer
-  return {
-    ok: true,
-    thumbnails: images,
-    name: match.name,
-    size: match.thumbnail.getSize(),
-    count: images.length,
-  };
+ipcMain.handle("scroll:cursor", () => {
+  if (!scrollSession) return null;
+  const p = screen.getCursorScreenPoint();
+  return { x: p.x - scrollSession.rect.x, y: p.y - scrollSession.rect.y };
 });
+ipcMain.on("scroll:done", (_event, payload) => {
+  if (!payload || !payload.dataUrl) { finishScrolling({ ok: false, canceled: true }); return; }
+  finishScrolling({ ok: true, dataUrl: payload.dataUrl, size: payload.size, frames: payload.frames, name: "Scrolling Capture.png" });
+});
+ipcMain.on("scroll:cancel", (_event, reason) => finishScrolling({ ok: false, canceled: !reason, error: reason || undefined }));
+
+ipcMain.handle("capture:scrolling", async () => {
+  const result = await startScrollingCapture();
+  if (result.ok) showMainWindow();
+  const { display: _d, hadMain: _h, ...rest } = result;
+  return rest;
+});
+
+async function captureScrollingFromBackground() {
+  const result = await startScrollingCapture();
+  if (result.ok && result.dataUrl) return openCaptured(result.dataUrl, `Snapshot Scrolling ${timestamp()}.png`);
+  if (result.error === "permission") return askPermission();
+  if (result.error && result.error !== "no-image") {
+    showMainWindow();
+    dialog.showMessageBox(mainWindow, { type: "warning", message: "Scrolling capture stopped", detail: String(result.error) });
+  }
+}
+
+// --- Text grab (OCR) -----------------------------------------------------------
+// Reads text on the device: Apple's Vision framework through a small helper on
+// macOS (electron/bin/snapshot-ocr, built from electron/ocr/mac-ocr.swift), and
+// the OCR engine built into Windows 10/11 through PowerShell on Windows.
+const { execFile } = require("node:child_process");
+
+function unpacked(p) { return p.replace(`app.asar${path.sep}`, `app.asar.unpacked${path.sep}`); }
+
+async function recognizeText(dataUrl) {
+  let image = nativeImage.createFromDataURL(dataUrl);
+  if (image.isEmpty()) return { ok: false, error: "The image is empty." };
+  // Small text reads better a bit bigger; Windows OCR also caps images at 10,000 px.
+  let { width, height } = image.getSize();
+  if (Math.max(width, height) < 1600) image = image.resize({ width: width * 2, height: height * 2, quality: "best" });
+  ({ width, height } = image.getSize());
+  if (Math.max(width, height) > 9800) {
+    const f = 9800 / Math.max(width, height);
+    image = image.resize({ width: Math.round(width * f), height: Math.round(height * f), quality: "best" });
+  }
+  const tmp = path.join(os.tmpdir(), `snapshot-ocr-${process.pid}-${Date.now()}.png`);
+  await fs.writeFile(tmp, image.toPNG());
+  try {
+    let cmd, args;
+    if (isMac) {
+      cmd = unpacked(path.join(__dirname, "bin", "snapshot-ocr"));
+      args = [tmp];
+    } else if (process.platform === "win32") {
+      cmd = path.join(process.env.SystemRoot || "C:\\Windows", "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
+      args = ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", unpacked(path.join(__dirname, "ocr", "win-ocr.ps1")), "-Path", tmp];
+    } else {
+      return { ok: false, error: "Text grab works on macOS and Windows." };
+    }
+    const stdout = await new Promise((resolve, reject) => {
+      execFile(cmd, args, { timeout: 60000, maxBuffer: 32 * 1024 * 1024, windowsHide: true, encoding: "utf8" }, (err, out, errOut) => {
+        // The helpers print JSON even when they fail, so read it before giving up.
+        if (out && out.trim().startsWith("{")) resolve(out);
+        else reject(new Error((errOut || "").trim() || (err && err.message) || "Text recognition failed"));
+      });
+    });
+    const parsed = JSON.parse(stdout.trim().replace(/^\uFEFF/, ""));
+    if (!parsed.ok) return { ok: false, error: parsed.error || "Text recognition failed" };
+    return { ok: true, text: String(parsed.text || ""), lines: parsed.lines || [] };
+  } catch (err) {
+    const msg = String(err && err.message || err);
+    if (isMac && /Bad CPU|ENOENT|dyld|Symbol not found/i.test(msg)) return { ok: false, error: "Text grab needs macOS 13 (Ventura) or later." };
+    return { ok: false, error: msg };
+  } finally {
+    fs.unlink(tmp).catch(() => {});
+  }
+}
+
+ipcMain.handle("text:recognize", async (_event, dataUrl) => {
+  const result = await recognizeText(dataUrl);
+  if (result.ok && result.text) clipboard.writeText(result.text);
+  return result;
+});
+
+// Select an area, read its text, copy it to the clipboard.
+async function grabText() {
+  const region = await startRegionCapture({ hint: "Drag around the text you want to grab" });
+  if (!region.ok || !region.dataUrl) return { ok: false, canceled: region.canceled, error: region.error };
+  const result = await recognizeText(region.dataUrl);
+  if (result.ok && result.text) clipboard.writeText(result.text);
+  return { ...result, image: region.dataUrl };
+}
+
+ipcMain.handle("capture:text", () => grabText());
+
+async function grabTextFromBackground() {
+  const result = await grabText();
+  if (result.canceled && !result.error) return;
+  if (result.error === "permission") return askPermission();
+  showMainWindow();
+  const send = () => mainWindow.webContents.send("text:result", result);
+  if (mainWindow.webContents.isLoading()) mainWindow.webContents.once("did-finish-load", send); else send();
+}
 
 // --- File + clipboard IO --------------------------------------------------
 ipcMain.handle("file:savePng", async (_event, { dataUrl, suggestedName }) => {
@@ -667,7 +831,6 @@ ipcMain.handle("app:platform", () => ({
 }));
 
 // --- Library: auto-save captures --------------------------------------------
-const os = require("node:os");
 
 function getLibraryDir() {
   // The system's Pictures folder: ~/Pictures on macOS, and on Windows the

@@ -23,9 +23,10 @@ interface Props {
   onNewCapture(): void;
   onToast(message: string): void;
   onOpenSettings(): void;
+  onGrabText?(dataUrl: string): void;
 }
 
-export default function EditorScreen({ doc, platform, onExit, onNewCapture, onToast, onOpenSettings }: Props) {
+export default function EditorScreen({ doc, platform, onExit, onNewCapture, onToast, onOpenSettings, onGrabText }: Props) {
   const [state, dispatch] = useReducer(reducer, doc, initialState);
   const [defaults, setDefaults] = useState<Partial<SceneObject>>({
     color: brand.blue,
@@ -317,6 +318,11 @@ export default function EditorScreen({ doc, platform, onExit, onNewCapture, onTo
 
         <div className="tb-spacer" />
 
+        {onGrabText && state.doc.image && (
+          <button className="tb" onClick={() => { if (state.doc.image) onGrabText(state.doc.image); }} title="Grab Text: copy the text in this capture">
+            <Icon.grabText size={17} /><span className="tb-text">Grab Text</span>
+          </button>
+        )}
         <button className="tb" onClick={onOpenSettings} title="Settings, shortcuts and About"><Icon.sliders size={17} /><span className="tb-text">Settings</span></button>
         <button className="tb" onClick={() => { void copy(); }} disabled={busy} title={`Copy All (${mod}C)`}><Icon.copy size={17} /><span className="tb-text">Copy</span></button>
         <button className="tb tb-save" onClick={() => { void save(); }} disabled={busy} title={`Save As (${mod}S)`}><Icon.save size={17} /><span className="tb-text">Save</span></button>

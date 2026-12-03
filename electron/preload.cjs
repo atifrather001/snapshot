@@ -9,7 +9,14 @@ contextBridge.exposeInMainWorld("snapshot", {
   captureRegion: () => ipcRenderer.invoke("capture:region"),
   capturePermission: () => ipcRenderer.invoke("capture:permission"),
   openPermissionSettings: () => ipcRenderer.invoke("capture:openPermissionSettings"),
-  captureScrolling: (sourceId, opts) => ipcRenderer.invoke("capture:scrolling", sourceId, opts),
+  captureScrolling: () => ipcRenderer.invoke("capture:scrolling"),
+  captureText: () => ipcRenderer.invoke("capture:text"),
+  recognizeText: (dataUrl) => ipcRenderer.invoke("text:recognize", dataUrl),
+  onTextResult: (cb) => {
+    const listener = (_e, payload) => cb(payload);
+    ipcRenderer.on("text:result", listener);
+    return () => ipcRenderer.removeListener("text:result", listener);
+  },
   savePng: (payload) => ipcRenderer.invoke("file:savePng", payload),
   copyImage: (dataUrl) => ipcRenderer.invoke("clipboard:writeImage", dataUrl),
   reveal: (target) => ipcRenderer.invoke("shell:reveal", target),

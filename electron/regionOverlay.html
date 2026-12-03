@@ -30,7 +30,10 @@
     let start = null;
     let finished = false;
 
-    bridge.onInit(({ image }) => { frame.src = image; });
+    bridge.onInit(({ image, hint }) => {
+      frame.src = image;
+      if (hint) document.getElementById("hint").textContent = hint + " \u2014 Esc to cancel";
+    });
 
     function rect(e) {
       return {

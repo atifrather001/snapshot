@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src data: blob:; media-src 'self' blob: mediastream:; style-src 'unsafe-inline'; script-src 'self' 'unsafe-inline'">
+<title>Scrolling Capture - Snapshot</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: transparent; user-select: none; font: 13px system-ui, -apple-system, "Segoe UI", sans-serif; }
+  .bar { position: fixed; inset: 4px; display: flex; align-items: center; gap: 10px; padding: 0 8px 0 12px; background: #121721; color: #fff; border-radius: 12px; border: 1px solid rgba(255,255,255,.12); -webkit-app-region: drag; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; background: #6E8137; flex: none; box-shadow: 0 0 0 3px rgba(110,129,55,.3); animation: pulse 1.4s ease-in-out infinite; }
+  .bar.warn .dot { background: #E8A33D; box-shadow: 0 0 0 3px rgba(232,163,61,.3); }
+  @keyframes pulse { 50% { opacity: .45; } }
+  .text { flex: 1; min-width: 0; line-height: 1.25; }
+  .title { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sub { color: rgba(255,255,255,.62); font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  button { -webkit-app-region: no-drag; border: 0; border-radius: 8px; padding: 7px 13px; font: 600 12.5px system-ui, -apple-system, "Segoe UI", sans-serif; cursor: pointer; }
+  #done { background: #6E8137; color: #fff; }
+  #done:hover { background: #7d9440; }
+  #done:disabled { opacity: .5; cursor: default; }
+  #cancel { background: rgba(255,255,255,.1); color: #fff; }
+  #cancel:hover { background: rgba(255,255,255,.18); }
+</style>
+</head>
+<body>
+  <div class="bar" id="bar">
+    <span class="dot"></span>
+    <div class="text">
+      <div class="title" id="title">Starting…</div>
+      <div class="sub" id="sub">Scroll down slowly with the mouse wheel or trackpad</div>
+    </div>
+    <button id="done" disabled>Done</button>
+    <button id="cancel">Cancel</button>
+  </div>
+  <script src="stitch.js"></script>
+  <script>
+    const bridge = window.snapshotScroll;
+    const $ = (id) => document.getElementById(id);
+    let video = null, stream = null, stitcher = null, out = null, outCtx = null;
+    let area = null, frameCanvas = null, frameCtx = null, lastAccepted = null;
+    let busy = false, finished = false, scaleY = 1;
+    let warnUntil = 0;
+
+    function setStatus(title, sub, warn) {
+      $("title").textContent = title;
+      if (sub != null) $("sub").textContent = sub;
+      $("bar").classList.toggle("warn", Boolean(warn));
+    }
+
+    function stop() {
+      if (stream) for (const t of stream.getTracks()) t.stop();
+      stream = null;
+    }
+
+    function cancel(reason) {
+      if (finished) return;
+      finished = true;
+      stop();
+      bridge.cancel(reason);
+    }
+
+    // Grow the output canvas in chunks, keeping what's drawn.
+    function ensureHeight(h) {
+      if (out.height >= h) return;
+      const next = document.createElement("canvas");
+      next.width = out.width;
+      next.height = Math.min(stitcher.maxHeight + area.h, Math.max(h, Math.round(out.height * 1.6)));
+      const ctx = next.getContext("2d");
+      ctx.drawImage(out, 0, 0);
+      out = next; outCtx = ctx;
+    }
+
+    function copyRows(src, w) {
+      ensureHeight(w.outY + (w.to - w.from));
+      outCtx.drawImage(src, 0, w.from, area.w, w.to - w.from, 0, w.outY, area.w, w.to - w.from);
+    }
+
+    async function onFrame() {
+      if (finished) return;
+      if (!busy) {
+        busy = true;
+        try { await processFrame(); } catch (err) { console.error(err); }
+        busy = false;
+      }
+      if (!finished && video) video.requestVideoFrameCallback(onFrame);
+    }
+
+    async function processFrame() {
+      frameCtx.drawImage(video, area.x, area.y, area.w, area.h, 0, 0, area.w, area.h);
+      const img = frameCtx.getImageData(0, 0, area.w, area.h);
+      const cur = await bridge.cursor().catch(() => null);
+      const inside = cur && cur.x >= 0 && cur.y >= 0 && cur.x <= area.cssW && cur.y <= area.cssH;
+      const res = stitcher.add(img, inside ? { top: Math.max(0, cur.y - 14) * scaleY, bottom: (cur.y + 34) * scaleY } : null);
+      if (res.writes.length) {
+        // Keep this frame: its rows are being used (and it may hold the footer).
+        const keep = document.createElement("canvas");
+        keep.width = area.w; keep.height = area.h;
+        keep.getContext("2d").putImageData(img, 0, 0);
+        for (const w of res.writes) copyRows(keep, w);
+        lastAccepted = keep;
+      }
+      const px = stitcher.outEnd + stitcher.footer;
+      const sizeText = `${Math.round(px / scaleY).toLocaleString()} pt tall · ${stitcher.frames} frame${stitcher.frames === 1 ? "" : "s"}`;
+      if (res.status === "lost") {
+        warnUntil = performance.now() + 1500;
+        setStatus("Lost the place — scroll back up a little", "Scrolling down more slowly keeps the pieces overlapping", true);
+      } else if (res.status === "full") {
+        setStatus("Reached the size limit", sizeText);
+        finish();
+      } else if (performance.now() > warnUntil) {
+        setStatus(stitcher.frames > 1 ? "Capturing — keep scrolling down" : "Scroll the area down now", sizeText, false);
+      }
+      $("done").disabled = stitcher.frames < 1;
+    }
+
+    function finish() {
+      if (finished) return;
+      finished = true;
+      stop();
+      const fin = stitcher.finish();
+      if (!fin.height) { bridge.cancel(null); return; }
+      if (fin.footer && lastAccepted) copyRows(lastAccepted, fin.footer);
+      const final = document.createElement("canvas");
+      final.width = area.w; final.height = fin.height;
+      final.getContext("2d").drawImage(out, 0, 0);
+      setStatus("Saving…", "");
+      bridge.done({ dataUrl: final.toDataURL("image/png"), size: { width: area.w, height: fin.height }, frames: stitcher.frames });
+    }
+
+    $("done").addEventListener("click", finish);
+    $("cancel").addEventListener("click", () => cancel(null));
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape") cancel(null); if (e.key === "Enter") finish(); });
+
+    bridge.onInit(async ({ sourceId, display, rect }) => {
+      try {
+        const wantW = Math.round(display.bounds.width * display.scaleFactor);
+        const wantH = Math.round(display.bounds.height * display.scaleFactor);
+        stream = await navigator.mediaDevices.getUserMedia({
+          audio: false,
+          video: { mandatory: { chromeMediaSource: "desktop", chromeMediaSourceId: sourceId, minWidth: wantW, maxWidth: wantW, minHeight: wantH, maxHeight: wantH, maxFrameRate: 30 } },
+        }).catch(() => navigator.mediaDevices.getUserMedia({
+          audio: false,
+          video: { mandatory: { chromeMediaSource: "desktop", chromeMediaSourceId: sourceId, maxWidth: wantW, maxHeight: wantH, maxFrameRate: 30 } },
+        }));
+        video = document.createElement("video");
+        video.muted = true;
+        video.srcObject = stream;
+        await video.play();
+        const fx = video.videoWidth / display.bounds.width;
+        const fy = video.videoHeight / display.bounds.height;
+        scaleY = fy;
+        area = {
+          x: Math.max(0, Math.round((rect.x - display.bounds.x) * fx)),
+          y: Math.max(0, Math.round((rect.y - display.bounds.y) * fy)),
+          cssW: rect.width, cssH: rect.height,
+        };
+        area.w = Math.min(video.videoWidth - area.x, Math.round(rect.width * fx));
+        area.h = Math.min(video.videoHeight - area.y, Math.round(rect.height * fy));
+        if (area.w < 8 || area.h < 40) { cancel("The area is too small to scroll. Drag a taller area."); return; }
+        stitcher = new SnapshotStitcher(area.w, area.h, { maxHeight: 30000 });
+        frameCanvas = document.createElement("canvas");
+        frameCanvas.width = area.w; frameCanvas.height = area.h;
+        frameCtx = frameCanvas.getContext("2d", { willReadFrequently: true });
+        out = document.createElement("canvas");
+        out.width = area.w; out.height = area.h * 4;
+        outCtx = out.getContext("2d");
+        // Let the screen settle after the selection overlay closes.
+        await new Promise((r) => setTimeout(r, 150));
+        video.requestVideoFrameCallback(onFrame);
+      } catch (err) {
+        cancel("Snapshot couldn't watch the screen: " + (err && err.message ? err.message : String(err)));
+      }
+    });
+  </script>
+</body>
+</html>

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Icon } from "../components/Icons";
 import type { ShortcutState } from "../lib/types";
+import LibraryLocation from "./LibraryLocation";
 
 interface Props {
   open: boolean;
@@ -98,12 +99,13 @@ export default function SettingsModal({ open, onClose }: Props) {
         <header className="modal-head">
           <div>
             <h2>Settings</h2>
-            <p>Capture shortcuts work everywhere, even when Snapshot is in the background.</p>
+            <p>Where captures are saved, and the shortcuts that work even when Snapshot is in the background.</p>
           </div>
           <button className="icon-btn" onClick={onClose} aria-label="Close"><Icon.close size={18} /></button>
         </header>
 
         <div className="modal-body">
+          <LibraryLocation />
           <div className="section-label">Capture shortcuts</div>
           {!api && <div className="note">Shortcuts are available in the desktop app.</div>}
           {state && (

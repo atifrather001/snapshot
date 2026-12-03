@@ -41,6 +41,9 @@ export default function Library({ platform, onOpenCapture, onNewCapture, onCaptu
 
   useEffect(() => {
     refresh();
+    const onChange = () => { void refresh(); };
+    window.addEventListener("snapshot:library-changed", onChange);
+    return () => window.removeEventListener("snapshot:library-changed", onChange);
   }, [refresh]);
 
   const openCapture = async (file: CaptureFile) => {

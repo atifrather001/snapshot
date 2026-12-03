@@ -70,6 +70,13 @@ In the editor: `V` move · `G` selection · `A` arrow · `L` line · `R` shape �
 `Pictures/Snapshot`: `~/Pictures/Snapshot` on macOS, your Pictures folder on Windows (inside OneDrive
 if Pictures is backed up there). **Save** in the editor writes an extra copy wherever you choose.
 
+To keep the Library in the cloud, open **Settings → Library location** and pick a folder inside Google Drive,
+OneDrive, Dropbox, iCloud Drive or another synced folder (Snapshot lists the ones it finds). You can move your
+existing captures there at the same time. The provider's desktop app does the uploading. The setting is kept in
+`settings.json` in Snapshot's app data folder.
+
+Builds go to `release/unpacked.noindex/` (Spotlight skips it); the installers are moved up into `release/`.
+
 ## Build from source
 
 ```bash

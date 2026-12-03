@@ -18,9 +18,9 @@
     "preview": "vite preview --host 127.0.0.1 --port 4178 --strictPort",
     "desktop": "npm run build && electron .",
     "desktop:dev": "VITE_DEV_SERVER_URL=http://127.0.0.1:5178 electron .",
-    "dist:mac": "npm run build && npm run build:ocr && electron-builder --mac --arm64 --x64",
+    "dist:mac": "node scripts/check-not-running.cjs && npm run build && npm run build:ocr && electron-builder --mac --arm64 --x64",
     "dist:win": "npm run build && electron-builder --win --x64",
-    "dist:all": "npm run build && npm run build:ocr && electron-builder --mac --arm64 --x64 && electron-builder --win --x64",
+    "dist:all": "node scripts/check-not-running.cjs && npm run build && npm run build:ocr && electron-builder --mac --arm64 --x64 && electron-builder --win --x64",
     "build:ocr": "node scripts/build-ocr.cjs",
     "test:stitch": "node scripts/stitch-test.cjs"
   },

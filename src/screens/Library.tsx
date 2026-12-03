@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Icon } from "../components/Icons";
+import CaptureBar from "../components/CaptureBar";
 import WindowChrome from "../components/WindowChrome";
 
 interface CaptureFile {
@@ -13,10 +14,11 @@ interface Props {
   platform: string;
   onOpenCapture(dataUrl: string, name: string): void;
   onNewCapture(): void;
+  onCapture(mode: string): void;
   onOpenSettings(): void;
 }
 
-export default function Library({ platform, onOpenCapture, onNewCapture, onOpenSettings }: Props) {
+export default function Library({ platform, onOpenCapture, onNewCapture, onCapture, onOpenSettings }: Props) {
   const [captures, setCaptures] = useState<CaptureFile[]>([]);
   const [loading, setLoading] = useState(false);
   const [dir, setDir] = useState<string | null>(null);
@@ -39,6 +41,9 @@ export default function Library({ platform, onOpenCapture, onNewCapture, onOpenS
 
   useEffect(() => {
     refresh();
+    const onChange = () => { void refresh(); };
+    window.addEventListener("snapshot:library-changed", onChange);
+    return () => window.removeEventListener("snapshot:library-changed", onChange);
   }, [refresh]);
 
   const openCapture = async (file: CaptureFile) => {
@@ -69,6 +74,7 @@ export default function Library({ platform, onOpenCapture, onNewCapture, onOpenS
           <button className="primary-btn lg" onClick={onNewCapture}>
             <Icon.allInOne size={18} /> New Capture
           </button>
+          <CaptureBar onCapture={onCapture} className="in-library" />
           <button
             className={`view-btn ${viewMode === "grid" ? "active" : ""}`}
             onClick={() => setViewMode("grid")}

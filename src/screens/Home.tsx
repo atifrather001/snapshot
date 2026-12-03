@@ -4,6 +4,7 @@ import { Icon } from "../components/Icons";
 import WindowChrome from "../components/WindowChrome";
 import Hero3D from "../components/Hero3D";
 import ErrorBoundary from "../components/ErrorBoundary";
+import CaptureBar from "../components/CaptureBar";
 import { useScrollProgress, useReveal, useCountUp } from "../lib/hooks";
 import { brand, quickStyles, themeColors } from "../theme/tokens";
 
@@ -104,14 +105,7 @@ export default function Home({ platform, onCapture, onOpenEditor, onOpenLibrary,
               <span className="wordmark">Snapshot</span>
               <span className="version-pill">by NexaSecure</span>
             </div>
-            <div className="capture-switch">
-              {CAPTURE_MODES.slice(0, 4).map((m) => (
-                <button key={m.id} onClick={() => onCapture(m.id)}>
-                  <m.icon size={16} /><span>{m.label}</span>
-                </button>
-              ))}
-              <button className="more" onClick={() => onCapture("all-in-one")}><Icon.chevron size={14} /></button>
-            </div>
+            <CaptureBar onCapture={onCapture} />
             <div className="top-actions">
               <div className="search">
                 <Icon.search size={15} />

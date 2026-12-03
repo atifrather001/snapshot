@@ -25,6 +25,9 @@ contextBridge.exposeInMainWorld("snapshot", {
   libraryList: () => ipcRenderer.invoke("library:list"),
   librarySave: (payload) => ipcRenderer.invoke("library:save", payload),
   libraryOpenFolder: () => ipcRenderer.invoke("library:openFolder"),
+  libraryLocation: () => ipcRenderer.invoke("library:location"),
+  libraryChooseFolder: () => ipcRenderer.invoke("library:chooseFolder"),
+  librarySetLocation: (payload) => ipcRenderer.invoke("library:setLocation", payload),
   showAbout: () => ipcRenderer.send("about:show"),
   shortcuts: {
     get: () => ipcRenderer.invoke("shortcuts:get"),

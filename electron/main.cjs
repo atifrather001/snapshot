@@ -832,12 +832,131 @@ ipcMain.handle("app:platform", () => ({
 
 // --- Library: auto-save captures --------------------------------------------
 
-function getLibraryDir() {
+function defaultLibraryDir() {
   // The system's Pictures folder: ~/Pictures on macOS, and on Windows the
   // user's Pictures library, which follows OneDrive if Pictures is backed up there.
   try { return path.join(app.getPath("pictures"), "Snapshot"); } catch { /* fall through */ }
   return path.join(os.homedir(), "Pictures", "Snapshot");
 }
+
+// Where the Library lives can be changed in Settings (for example a folder
+// inside Google Drive, OneDrive or Dropbox, whose desktop app syncs it).
+// Saved in userData/settings.json as { libraryDir }.
+const settingsFile = () => path.join(app.getPath("userData"), "settings.json");
+let appSettings = null;
+function loadSettings() {
+  if (appSettings) return appSettings;
+  try { appSettings = JSON.parse(require("fs").readFileSync(settingsFile(), "utf8")) || {}; } catch { appSettings = {}; }
+  return appSettings;
+}
+async function saveSettings(patch) {
+  appSettings = { ...loadSettings(), ...patch };
+  await fs.mkdir(path.dirname(settingsFile()), { recursive: true });
+  await fs.writeFile(settingsFile(), JSON.stringify(appSettings, null, 2));
+}
+
+function getLibraryDir() {
+  const custom = loadSettings().libraryDir;
+  return typeof custom === "string" && path.isAbsolute(custom) ? custom : defaultLibraryDir();
+}
+
+// Cloud folders kept in sync by the providers' desktop apps.
+function cloudFolders() {
+  const home = os.homedir();
+  const found = [];
+  const add = (service, dir) => {
+    if (!dir) return;
+    try { if (!require("fs").statSync(dir).isDirectory()) return; } catch { return; }
+    if (!found.some((f) => f.root === dir)) found.push({ service, root: dir, dir: path.join(dir, "Snapshot") });
+  };
+  const ls = (dir) => { try { return require("fs").readdirSync(dir); } catch { return []; } };
+  if (isMac) {
+    const cs = path.join(home, "Library", "CloudStorage");
+    for (const name of ls(cs)) {
+      const full = path.join(cs, name);
+      if (name.startsWith("GoogleDrive")) {
+        add("Google Drive", ls(full).includes("My Drive") ? path.join(full, "My Drive") : full);
+      } else if (name.startsWith("OneDrive")) add(name === "OneDrive" || name === "OneDrive-Personal" ? "OneDrive" : `OneDrive – ${name.slice(9)}`, full);
+      else if (name.startsWith("ProtonDrive")) add("Proton Drive", full);
+      else if (name.startsWith("Dropbox")) add("Dropbox", full);
+      else if (name.startsWith("Box")) add("Box", full);
+    }
+    add("iCloud Drive", path.join(home, "Library", "Mobile Documents", "com~apple~CloudDocs"));
+    add("Dropbox", path.join(home, "Dropbox"));
+  } else if (process.platform === "win32") {
+    add("OneDrive", process.env.OneDriveConsumer || process.env.OneDrive);
+    if (process.env.OneDriveCommercial && process.env.OneDriveCommercial !== process.env.OneDriveConsumer) add("OneDrive (work)", process.env.OneDriveCommercial);
+    add("Dropbox", path.join(home, "Dropbox"));
+    add("Google Drive", path.join(home, "Google Drive"));
+    for (const letter of "GHIJKLMNOPQRSTUVWXYZDEF") add("Google Drive", `${letter}:\\My Drive`);
+    add("iCloud Drive", path.join(home, "iCloudDrive"));
+    add("Box", path.join(home, "Box"));
+  }
+  return found;
+}
+
+async function libraryLocation() {
+  const dir = getLibraryDir();
+  let count = 0;
+  try { count = (await fs.readdir(dir)).filter((n) => /\.(png|jpe?g)$/i.test(n)).length; } catch { /* not there yet */ }
+  return { dir, defaultDir: defaultLibraryDir(), isDefault: dir === defaultLibraryDir(), count, cloud: cloudFolders() };
+}
+
+// Move the captures (not other files) from one folder to another, never
+// overwriting: a name that's taken gets " (2)" and so on.
+async function moveCaptures(from, to) {
+  let moved = 0, failed = 0;
+  let names = [];
+  try { names = (await fs.readdir(from)).filter((n) => /\.(png|jpe?g)$/i.test(n)); } catch { return { moved, failed }; }
+  for (const name of names) {
+    const src = path.join(from, name);
+    let dest = path.join(to, name);
+    const ext = path.extname(name), base = name.slice(0, -ext.length);
+    for (let i = 2; require("fs").existsSync(dest); i++) dest = path.join(to, `${base} (${i})${ext}`);
+    try {
+      try { await fs.rename(src, dest); }
+      catch (err) {
+        if (err.code !== "EXDEV") throw err;
+        await fs.copyFile(src, dest, require("fs").constants.COPYFILE_EXCL);
+        const a = await fs.stat(src), b = await fs.stat(dest);
+        if (a.size !== b.size) throw new Error("copy incomplete");
+        await fs.unlink(src);
+      }
+      moved++;
+    } catch { failed++; }
+  }
+  return { moved, failed };
+}
+
+ipcMain.handle("library:location", () => libraryLocation());
+
+ipcMain.handle("library:chooseFolder", async (event) => {
+  const win = BrowserWindow.fromWebContents(event.sender) || mainWindow;
+  const r = await dialog.showOpenDialog(win, {
+    title: "Choose where Snapshot keeps your captures",
+    buttonLabel: "Use This Folder",
+    defaultPath: getLibraryDir(),
+    properties: ["openDirectory", "createDirectory", "promptToCreate"],
+  });
+  return r.canceled || !r.filePaths[0] ? null : r.filePaths[0];
+});
+
+ipcMain.handle("library:setLocation", async (_event, { dir, move }) => {
+  const target = dir ? path.resolve(String(dir)) : defaultLibraryDir();
+  const old = getLibraryDir();
+  try {
+    await fs.mkdir(target, { recursive: true });
+    const probe = path.join(target, `.snapshot-write-test-${process.pid}`);
+    await fs.writeFile(probe, "ok");
+    await fs.unlink(probe);
+  } catch (err) {
+    return { ok: false, error: `Snapshot can't save to that folder: ${err.message || err}`, location: await libraryLocation() };
+  }
+  let result = { moved: 0, failed: 0 };
+  if (move && path.resolve(old) !== target) result = await moveCaptures(old, target);
+  await saveSettings({ libraryDir: target === defaultLibraryDir() ? null : target });
+  return { ok: true, ...result, location: await libraryLocation() };
+});
 
 async function ensureLibraryDir() {
   const dir = getLibraryDir();

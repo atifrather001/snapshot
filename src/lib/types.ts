@@ -69,6 +69,14 @@ export interface TextGrabResult {
   error?: string;
 }
 
+export interface LibraryLocation {
+  dir: string;
+  defaultDir: string;
+  isDefault: boolean;
+  count: number;
+  cloud: Array<{ service: string; root: string; dir: string }>;
+}
+
 export interface SnapshotBridge {
   showAbout?(): void;
   shortcuts?: {
@@ -96,6 +104,9 @@ export interface SnapshotBridge {
   libraryList(): Promise<Array<{ name: string; path: string; mtime: number; size: number }>>;
   librarySave(p: { dataUrl: string; name?: string }): Promise<{ saved: boolean; filePath?: string; error?: string }>;
   libraryOpenFolder(): Promise<{ opened: boolean; dir?: string }>;
+  libraryLocation?(): Promise<LibraryLocation>;
+  libraryChooseFolder?(): Promise<string | null>;
+  librarySetLocation?(p: { dir: string | null; move: boolean }): Promise<{ ok: boolean; error?: string; moved?: number; failed?: number; location: LibraryLocation }>;
   onCaptureResult?(cb: (r: { dataUrl: string; name: string }) => void): () => void;
   windowControls: {
     minimize(): void;

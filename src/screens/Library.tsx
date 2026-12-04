@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { Icon } from "../components/Icons";
 import CaptureBar from "../components/CaptureBar";
+import NavRail, { type LibraryView, type NavTarget } from "../components/NavRail";
+import { collectionOf, COLLECTIONS, RECENT_DAYS, useFavorites } from "../lib/libraryViews";
 import WindowChrome from "../components/WindowChrome";
 
 interface CaptureFile {
@@ -16,9 +18,14 @@ interface Props {
   onNewCapture(): void;
   onCapture(mode: string): void;
   onOpenSettings(): void;
+  view: LibraryView;
+  onNavigate(to: NavTarget): void;
 }
 
-export default function Library({ platform, onOpenCapture, onNewCapture, onCapture, onOpenSettings }: Props) {
+export default function Library({ platform, onOpenCapture, onNewCapture, onCapture, onOpenSettings, view, onNavigate }: Props) {
+  const favorites = useFavorites();
+  const [collection, setCollection] = useState<string | null>(null);
+  useEffect(() => { setCollection(null); }, [view]);
   const [captures, setCaptures] = useState<CaptureFile[]>([]);
   const [loading, setLoading] = useState(false);
   const [dir, setDir] = useState<string | null>(null);
@@ -74,6 +81,30 @@ export default function Library({ platform, onOpenCapture, onNewCapture, onCaptu
     }
   };
 
+  const recentSince = Date.now() - RECENT_DAYS * 86400000;
+  const shown = view === "captures" ? captures.filter((c) => c.mtime >= recentSince)
+    : view === "favorites" ? captures.filter((c) => favorites.has(c.name))
+    : view === "collections" ? (collection ? captures.filter((c) => collectionOf(c.name) === collection) : [])
+    : captures;
+  const groups = COLLECTIONS.map((g) => ({ ...g, items: captures.filter((c) => collectionOf(c.name) === g.id) })).filter((g) => g.items.length);
+  const current = COLLECTIONS.find((g) => g.id === collection);
+  const heading = view === "captures" ? { title: "Recent captures", sub: `Taken in the last ${RECENT_DAYS} days` }
+    : view === "favorites" ? { title: "Favorites", sub: "Star a capture to keep it here" }
+    : view === "collections" ? (current ? { title: current.label, sub: "Collection" } : { title: "Collections", sub: "Your captures, grouped by how they were taken" })
+    : { title: "Library", sub: "Every capture in your Library folder" };
+  const star = (c: CaptureFile) => (
+    <span
+      role="button"
+      tabIndex={0}
+      className={`fav-btn${favorites.has(c.name) ? " on" : ""}`}
+      title={favorites.has(c.name) ? "Remove from Favorites" : "Add to Favorites"}
+      onClick={(e) => { e.stopPropagation(); favorites.toggle(c.name); }}
+      onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); favorites.toggle(c.name); } }}
+    >
+      <Icon.star size={15} />
+    </span>
+  );
+
   return (
     <div className="app-window library-screen">
       <WindowChrome platform={platform} title="Snapshot — Library" />
@@ -105,19 +136,7 @@ export default function Library({ platform, onOpenCapture, onNewCapture, onCaptu
       </header>
 
       <div className="library-body">
-        <nav className="library-rail" aria-label="Library navigation">
-          <div className="rail-brand">
-            <img className="brand-mark" src="./app-icon.png" alt="Snapshot" draggable={false} />
-          </div>
-          <button className="nav-btn active"><Icon.grid size={19} /><span>Library</span></button>
-          <button className="nav-btn"><Icon.image size={19} /><span>Captures</span></button>
-          <button className="nav-btn"><Icon.star size={19} /><span>Favorites</span></button>
-          <button className="nav-btn"><Icon.folder size={19} /><span>Collections</span></button>
-          <div className="rail-grow" />
-          <button className="nav-btn" onClick={onOpenSettings}><Icon.sliders size={19} /><span>Settings</span></button>
-          {window.snapshot?.showAbout && <button className="nav-btn" onClick={() => window.snapshot?.showAbout?.()}><Icon.sparkle size={19} /><span>About</span></button>}
-          <div className="rail-avatar" title="Local account">AR</div>
-        </nav>
+        <NavRail className="library-rail" active={view} onNavigate={onNavigate} onOpenSettings={onOpenSettings} />
 
         <main className="library-main">
           {listError && captures.length === 0 ? (
@@ -142,9 +161,40 @@ export default function Library({ platform, onOpenCapture, onNewCapture, onCaptu
               <p>Take your first screenshot and it will appear here automatically.</p>
               <CaptureBar onCapture={onCapture} className="in-empty" />
             </div>
-          ) : viewMode === "grid" ? (
+          ) : (
+          <>
+            <div className="view-head">
+              {current && view === "collections" && (
+                <button className="ghost-btn view-back" onClick={() => setCollection(null)} title="All collections"><Icon.chevron size={16} /></button>
+              )}
+              <div>
+                <h2>{heading.title}</h2>
+                <p>{heading.sub} · {view === "collections" && !current ? `${groups.length} collections` : `${shown.length} ${shown.length === 1 ? "capture" : "captures"}`}</p>
+              </div>
+            </div>
+            {view === "collections" && !current ? (
+              <div className="collection-grid">
+                {groups.map((g) => (
+                  <button key={g.id} className="collection-card" onClick={() => setCollection(g.id)}>
+                    <div className="collection-stack">
+                      {g.items.slice(0, 3).map((c, i) => <img key={c.path} src={`file://${c.path}`} alt="" style={{ ["--i" as string]: i }} />)}
+                    </div>
+                    <div className="capture-info">
+                      <div className="capture-name">{g.label}</div>
+                      <div className="capture-meta">{g.items.length} {g.items.length === 1 ? "capture" : "captures"}</div>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            ) : shown.length === 0 ? (
+              <div className="empty-state small">
+                {view === "favorites" ? <Icon.star size={40} /> : <Icon.image size={40} />}
+                <h3>{view === "favorites" ? "No favorites yet" : "Nothing here yet"}</h3>
+                <p>{view === "favorites" ? "Hover over a capture and click its star to add it here." : `No captures in the last ${RECENT_DAYS} days.`}</p>
+              </div>
+            ) : viewMode === "grid" ? (
             <div className="capture-grid">
-              {captures.map((c) => (
+              {shown.map((c) => (
                 <button
                   key={c.path}
                   className="capture-card"
@@ -156,6 +206,7 @@ export default function Library({ platform, onOpenCapture, onNewCapture, onCaptu
                 >
                   <div className="capture-thumb">
                     <img src={`file://${c.path}`} alt={c.name} />
+                    {star(c)}
                     <div className="capture-overlay">
                       <Icon.layers size={20} />
                     </div>
@@ -171,7 +222,7 @@ export default function Library({ platform, onOpenCapture, onNewCapture, onCaptu
             </div>
           ) : (
             <div className="capture-list">
-              {captures.map((c) => (
+              {shown.map((c) => (
                 <button
                   key={c.path}
                   className="capture-row"
@@ -187,6 +238,7 @@ export default function Library({ platform, onOpenCapture, onNewCapture, onCaptu
                     </div>
                   </div>
                   <div className="row-actions">
+                    {star(c)}
                     <button className="icon-btn small" onClick={(e) => { e.stopPropagation(); void window.snapshot?.reveal(c.path); }} title="Show in folder">
                       <Icon.folder size={15} />
                     </button>
@@ -194,6 +246,8 @@ export default function Library({ platform, onOpenCapture, onNewCapture, onCaptu
                 </button>
               ))}
             </div>
+            )}
+          </>
           )}
         </main>
       </div>

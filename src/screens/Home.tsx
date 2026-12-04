@@ -5,6 +5,7 @@ import WindowChrome from "../components/WindowChrome";
 import Hero3D from "../components/Hero3D";
 import ErrorBoundary from "../components/ErrorBoundary";
 import CaptureBar from "../components/CaptureBar";
+import NavRail, { type NavTarget } from "../components/NavRail";
 import { useScrollProgress, useReveal, useCountUp } from "../lib/hooks";
 import { brand, quickStyles, themeColors } from "../theme/tokens";
 
@@ -13,6 +14,7 @@ interface Props {
   onCapture(mode: string): void;
   onOpenEditor(): void;
   onOpenLibrary(): void;
+  onNavigate(to: NavTarget): void;
   onSample(): void;
   thumbnail: string | null;
   onOpenSettings(): void;
@@ -46,7 +48,7 @@ const FEATURES = [
   },
 ];
 
-export default function Home({ platform, onCapture, onOpenEditor, onOpenLibrary, onSample, thumbnail, onOpenSettings }: Props) {
+export default function Home({ platform, onCapture, onOpenEditor, onOpenLibrary, onNavigate, onSample, thumbnail, onOpenSettings }: Props) {
   const heroRef = useRef<HTMLDivElement>(null);
   const fallbackThumb = useMemo(() => makeSampleCapture(900, 560), []);
   const thumb = thumbnail ?? fallbackThumb;
@@ -82,22 +84,10 @@ export default function Home({ platform, onCapture, onOpenEditor, onOpenLibrary,
 
   return (
     <div className="app-window home">
-      <WindowChrome platform={platform} title="Snapshot — Library" />
+      <WindowChrome platform={platform} title="Snapshot" />
 
       <div className="home-shell">
-        <nav className="home-rail" aria-label="Library">
-          <div className="rail-brand">
-            <img className="brand-mark" src="./app-icon.png" alt="Snapshot" draggable={false} />
-          </div>
-          <button className="nav-btn active"><Icon.grid size={19} /><span>Library</span></button>
-          <button className="nav-btn"><Icon.image size={19} /><span>Captures</span></button>
-          <button className="nav-btn"><Icon.star size={19} /><span>Favorites</span></button>
-          <button className="nav-btn"><Icon.folder size={19} /><span>Collections</span></button>
-          <div className="rail-grow" />
-          <button className="nav-btn" onClick={onOpenSettings}><Icon.sliders size={19} /><span>Settings</span></button>
-          {window.snapshot?.showAbout && <button className="nav-btn" onClick={() => window.snapshot?.showAbout?.()}><Icon.sparkle size={19} /><span>About</span></button>}
-          <div className="rail-avatar" title="Local account">AR</div>
-        </nav>
+        <NavRail className="home-rail" active="home" onNavigate={onNavigate} onOpenSettings={onOpenSettings} />
 
         <main className="home-main">
           <header className="home-top">

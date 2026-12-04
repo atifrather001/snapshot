@@ -1164,3 +1164,5 @@ img.brand-mark { background: none; object-fit: cover; box-shadow: 0 4px 12px rgb
 }
 @media (max-width: 900px) { .capture-switch.in-editor { display: inline-flex; } }
 .editor-toolbar .tb { white-space: nowrap; }
+@media (max-width: 1180px) { .editor-toolbar .tb .tb-text { display: none; } .editor-toolbar .tb-save .tb-text { display: inline; } }
+.editor-toolbar .tb svg { flex: 0 0 auto; }

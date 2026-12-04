@@ -301,9 +301,7 @@ export default function EditorScreen({ doc, platform, onExit, onNewCapture, onCa
         </button>
         <div className="tb-divider" />
         {onCapture ? (
-          // The editor already has its own Grab Text (reads this image), so
-          // the bar here only starts new image captures.
-          <CaptureBar onCapture={onCapture} className="in-editor" modes={["region", "all-in-one", "scrolling"]} />
+          <CaptureBar onCapture={onCapture} className="in-editor" />
         ) : (
           <button className="allinone" onClick={onNewCapture} title="New All-in-One capture">
             <Icon.allInOne size={18} /><span>All-in-One</span><Icon.chevron size={14} />
@@ -327,8 +325,8 @@ export default function EditorScreen({ doc, platform, onExit, onNewCapture, onCa
         <div className="tb-spacer" />
 
         {onGrabText && state.doc.image && (
-          <button className="tb" onClick={() => { if (state.doc.image) onGrabText(state.doc.image); }} title="Grab Text: copy the text in this capture">
-            <Icon.grabText size={17} /><span className="tb-text">Grab Text</span>
+          <button className="tb" onClick={() => { if (state.doc.image) onGrabText(state.doc.image); }} title="Copy the text in this image">
+            <Icon.text size={17} /><span className="tb-text">Image Text</span>
           </button>
         )}
         <button className="tb" onClick={onOpenSettings} title="Settings, shortcuts and About"><Icon.sliders size={17} /><span className="tb-text">Settings</span></button>

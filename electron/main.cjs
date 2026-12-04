@@ -645,8 +645,8 @@ async function startScrollingCapture() {
     const resolve = (result) => { if (!result.ok && hadMain) showMainWindow(); done(result); };
     const r = { x: Math.round(rect.x), y: Math.round(rect.y), width: Math.round(rect.width), height: Math.round(rect.height) };
 
-    // Outline just outside the area, click-through.
-    const pad = 4;
+    // Glowing gold outline just outside the area, click-through.
+    const pad = 16;
     const border = new BrowserWindow({
       x: r.x - pad, y: r.y - pad, width: r.width + pad * 2, height: r.height + pad * 2,
       frame: false, transparent: true, resizable: false, movable: false, focusable: false,
@@ -657,7 +657,7 @@ async function startScrollingCapture() {
     border.setContentProtection(true);
     border.setAlwaysOnTop(true, "screen-saver");
     if (isMac) border.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true });
-    border.loadURL("data:text/html," + encodeURIComponent(`<html><body style="margin:0;background:transparent;overflow:hidden"><div style="position:fixed;inset:0;border:${pad - 1}px solid #6E8137;border-radius:3px;box-shadow:0 0 0 1px rgba(0,0,0,.35)"></div></body></html>`));
+    border.loadURL("data:text/html," + encodeURIComponent(`<html><body style="margin:0;background:transparent;overflow:hidden"><style>@keyframes p{from{opacity:.8}to{opacity:1}}</style><div style="position:fixed;inset:${pad - 3}px;border:3px solid #F5C242;border-radius:3px;box-shadow:0 0 12px 4px rgba(245,194,66,.75),0 0 0 1px rgba(0,0,0,.35);animation:p 1.8s ease-in-out infinite alternate"></div></body></html>`));
     border.once("ready-to-show", () => border.showInactive());
 
     // Toolbar: below the area if it fits, else above, else inside at the bottom.

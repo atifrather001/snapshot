@@ -62,8 +62,14 @@ export default function App() {
     setScreen("editor");
   }, []);
 
+  // A new capture: open it, and say so when it's also on the clipboard.
+  const openCapture = useCallback((dataUrl: string, name: string, copied?: boolean) => {
+    void openDoc(dataUrl, name);
+    if (copied) showToast("Copied to clipboard, ready to paste");
+  }, [openDoc, showToast]);
+
   // Captures started from the tray, app menu or global shortcut arrive here.
-  useEffect(() => window.snapshot?.onCaptureResult?.((r) => { void openDoc(r.dataUrl, r.name); }), [openDoc]);
+  useEffect(() => window.snapshot?.onCaptureResult?.((r) => { openCapture(r.dataUrl, r.name, r.copied); }), [openCapture]);
   useEffect(() => window.snapshot?.onTextResult?.((r) => { setCaptureOpen(false); setTextResult(r); }), []);
 
   const showText = useCallback((r: TextGrabResult) => { setCaptureOpen(false); setTextResult(r); }, []);
@@ -98,6 +104,7 @@ export default function App() {
           platform={platform}
           onExit={() => { setDoc(null); setScreen("library"); }}
           onNewCapture={() => { setCaptureMode("choose"); setCaptureOpen(true); }}
+          onCapture={(mode) => { setCaptureMode(mode); setCaptureOpen(true); }}
           onToast={showToast}
           onOpenSettings={() => setSettingsOpen(true)}
           onGrabText={window.snapshot?.recognizeText ? (url) => { void grabTextFrom(url); } : undefined}
@@ -107,7 +114,7 @@ export default function App() {
           open={captureOpen}
           mode={captureMode}
           onClose={() => setCaptureOpen(false)}
-          onPicked={(url, name) => { void openDoc(url, name); }}
+          onPicked={openCapture}
           onSample={() => { void loadSample(); }}
           onError={showToast}
           onText={showText}
@@ -144,7 +151,7 @@ export default function App() {
         open={captureOpen}
         mode={captureMode}
         onClose={() => setCaptureOpen(false)}
-        onPicked={(url, name) => { void openDoc(url, name); }}
+        onPicked={openCapture}
         onSample={() => { void loadSample(); }}
         onError={showToast}
         onText={showText}

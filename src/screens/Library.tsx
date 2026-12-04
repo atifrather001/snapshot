@@ -22,6 +22,7 @@ export default function Library({ platform, onOpenCapture, onNewCapture, onCaptu
   const [captures, setCaptures] = useState<CaptureFile[]>([]);
   const [loading, setLoading] = useState(false);
   const [dir, setDir] = useState<string | null>(null);
+  const [listError, setListError] = useState<string | null>(null);
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
 
   const refresh = useCallback(async () => {
@@ -31,9 +32,11 @@ export default function Library({ platform, onOpenCapture, onNewCapture, onCaptu
       const dirInfo = await window.snapshot.libraryDir();
       setDir(dirInfo.dir);
       const list = await window.snapshot.libraryList();
-      setCaptures(list);
+      if (Array.isArray(list)) { setCaptures(list); setListError(null); }
+      else setListError(list.error);
     } catch (err) {
       console.error("Snapshot: failed to list library", err);
+      setListError(String(err));
     } finally {
       setLoading(false);
     }
@@ -43,7 +46,13 @@ export default function Library({ platform, onOpenCapture, onNewCapture, onCaptu
     refresh();
     const onChange = () => { void refresh(); };
     window.addEventListener("snapshot:library-changed", onChange);
-    return () => window.removeEventListener("snapshot:library-changed", onChange);
+    // Pick up captures synced from another device, or a cloud folder that
+    // wasn't ready yet, when Snapshot comes back to the front.
+    window.addEventListener("focus", onChange);
+    return () => {
+      window.removeEventListener("snapshot:library-changed", onChange);
+      window.removeEventListener("focus", onChange);
+    };
   }, [refresh]);
 
   const openCapture = async (file: CaptureFile) => {
@@ -76,7 +85,7 @@ export default function Library({ platform, onOpenCapture, onNewCapture, onCaptu
           </button>
           <CaptureBar onCapture={onCapture} className="in-library" />
           <button
-            className={`view-btn ${viewMode === "grid" ? "active" : ""}`}
+            className={`view-btn first ${viewMode === "grid" ? "active" : ""}`}
             onClick={() => setViewMode("grid")}
             title="Grid view"
           >
@@ -111,7 +120,17 @@ export default function Library({ platform, onOpenCapture, onNewCapture, onCaptu
         </nav>
 
         <main className="library-main">
-          {loading ? (
+          {listError && captures.length === 0 ? (
+            <div className="empty-state">
+              <Icon.layers size={48} />
+              <h3>Snapshot can't open your Library folder</h3>
+              <p>{dir ?? "The folder"} isn't available right now. If it's in iCloud, OneDrive or Google Drive, check that the app is signed in and syncing.</p>
+              <div className="empty-actions">
+                <button className="primary-btn lg" onClick={() => void refresh()}><Icon.refresh size={18} /> Try again</button>
+                <button className="ghost-btn" onClick={onOpenSettings}><Icon.sliders size={17} /> Library location</button>
+              </div>
+            </div>
+          ) : loading && captures.length === 0 ? (
             <div className="empty-state">
               <Icon.layers size={40} />
               <h3>Loading library…</h3>
@@ -121,9 +140,7 @@ export default function Library({ platform, onOpenCapture, onNewCapture, onCaptu
               <Icon.layers size={48} />
               <h3>No captures yet</h3>
               <p>Take your first screenshot and it will appear here automatically.</p>
-              <button className="primary-btn lg" onClick={onNewCapture}>
-                <Icon.allInOne size={18} /> New Capture
-              </button>
+              <CaptureBar onCapture={onCapture} className="in-empty" />
             </div>
           ) : viewMode === "grid" ? (
             <div className="capture-grid">

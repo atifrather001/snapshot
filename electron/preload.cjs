@@ -28,6 +28,8 @@ contextBridge.exposeInMainWorld("snapshot", {
   libraryLocation: () => ipcRenderer.invoke("library:location"),
   libraryChooseFolder: () => ipcRenderer.invoke("library:chooseFolder"),
   librarySetLocation: (payload) => ipcRenderer.invoke("library:setLocation", payload),
+  getCopyAfterCapture: () => ipcRenderer.invoke("settings:copyAfterCapture"),
+  setCopyAfterCapture: (on) => ipcRenderer.invoke("settings:setCopyAfterCapture", !!on),
   showAbout: () => ipcRenderer.send("about:show"),
   shortcuts: {
     get: () => ipcRenderer.invoke("shortcuts:get"),

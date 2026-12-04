@@ -194,7 +194,7 @@ async function captureRegionFromBackground() {
   if (result.ok && result.dataUrl) {
     const saved = await saveToLibrary(result.dataUrl, `Snapshot Region ${timestamp()}.png`);
     showMainWindow();
-    const send = () => mainWindow.webContents.send("capture:result", { dataUrl: result.dataUrl, name: path.basename(saved.filePath || "Region Capture.png") });
+    const send = () => mainWindow.webContents.send("capture:result", { dataUrl: result.dataUrl, name: path.basename(saved.filePath || "Region Capture.png"), copied: !!saved.copied });
     if (mainWindow.webContents.isLoading()) mainWindow.webContents.once("did-finish-load", send); else send();
   } else if (result.error === "permission") {
     showMainWindow();
@@ -425,7 +425,7 @@ async function captureWindowFromBackground() {
 async function openCaptured(dataUrl, name) {
   const saved = await saveToLibrary(dataUrl, name);
   showMainWindow();
-  const send = () => mainWindow.webContents.send("capture:result", { dataUrl, name: path.basename(saved.filePath || name) });
+  const send = () => mainWindow.webContents.send("capture:result", { dataUrl, name: path.basename(saved.filePath || name), copied: !!saved.copied });
   if (mainWindow.webContents.isLoading()) mainWindow.webContents.once("did-finish-load", send); else send();
 }
 
@@ -965,30 +965,63 @@ async function ensureLibraryDir() {
 }
 
 ipcMain.handle("library:dir", async () => {
-  const dir = await ensureLibraryDir();
+  const dir = getLibraryDir();
+  try { await fs.mkdir(dir, { recursive: true }); } catch { /* reported by library:list */ }
   return { dir };
 });
 
+// List the captures. Each file is checked on its own, so one file that can't
+// be read (an iCloud/OneDrive file mid-sync, a cloud placeholder on Windows,
+// which reports as a link rather than a file) no longer empties the whole list.
+const CAPTURE_EXT = /\.(png|jpe?g)$/i;
+async function listLibrary() {
+  const dir = getLibraryDir();
+  let names;
+  try { names = await fs.readdir(dir); }
+  catch (err) {
+    if (err.code !== "ENOENT") throw err;
+    await fs.mkdir(dir, { recursive: true });
+    names = [];
+  }
+  const files = await Promise.all(names.filter((n) => CAPTURE_EXT.test(n) && !n.startsWith(".")).map(async (name) => {
+    const fullPath = path.join(dir, name);
+    try {
+      const stat = await fs.stat(fullPath);
+      return stat.isFile() ? { name, path: fullPath, mtime: stat.mtimeMs, size: stat.size } : null;
+    } catch { return null; }
+  }));
+  return files.filter(Boolean).sort((a, b) => b.mtime - a.mtime);
+}
+
 ipcMain.handle("library:list", async () => {
-  try {
-    const dir = await ensureLibraryDir();
-    const entries = await fs.readdir(dir, { withFileTypes: true });
-    const files = entries
-      .filter((e) => e.isFile() && (e.name.endsWith(".png") || e.name.endsWith(".jpg")))
-      .map(async (e) => {
-        const fullPath = path.join(dir, e.name);
-        const stat = await fs.stat(fullPath);
-        return { name: e.name, path: fullPath, mtime: stat.mtimeMs, size: stat.size };
-      });
-    const resolved = await Promise.all(files);
-    resolved.sort((a, b) => b.mtime - a.mtime);
-    return resolved;
-  } catch (err) {
-    return [];
+  // A folder in a cloud drive can be briefly unavailable right after login;
+  // try a few times before giving up.
+  for (let attempt = 0; ; attempt++) {
+    try { return await listLibrary(); }
+    catch (err) {
+      if (attempt >= 3) { console.error("Snapshot: library list failed", err); return { error: String(err.message || err), dir: getLibraryDir() }; }
+      await new Promise((r) => setTimeout(r, 700 * (attempt + 1)));
+    }
   }
 });
 
 function timestamp() { return new Date().toISOString().slice(0, 19).replace(/:/g, "-"); }
+
+// Every new capture also goes on the clipboard, ready to paste (Settings can
+// turn this off). Only captures come through here, not files opened from the
+// Library.
+const copyAfterCapture = () => loadSettings().copyAfterCapture !== false;
+function copyCapture(dataUrl) {
+  if (!copyAfterCapture()) return false;
+  try {
+    const image = nativeImage.createFromDataURL(String(dataUrl));
+    if (image.isEmpty()) return false;
+    clipboard.writeImage(image);
+    return true;
+  } catch { return false; }
+}
+ipcMain.handle("settings:copyAfterCapture", () => copyAfterCapture());
+ipcMain.handle("settings:setCopyAfterCapture", async (_event, on) => { await saveSettings({ copyAfterCapture: !!on }); return copyAfterCapture(); });
 
 async function saveToLibrary(dataUrl, name) {
   try {
@@ -997,7 +1030,7 @@ async function saveToLibrary(dataUrl, name) {
     const filePath = path.join(dir, fileName);
     const base64 = String(dataUrl).replace(/^data:image\/\w+;base64,/, "");
     await fs.writeFile(filePath, Buffer.from(base64, "base64"));
-    return { saved: true, filePath };
+    return { saved: true, filePath, copied: copyCapture(dataUrl) };
   } catch (err) {
     return { saved: false, error: String(err) };
   }

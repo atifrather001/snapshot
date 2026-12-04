@@ -7,7 +7,7 @@ interface Props {
   open: boolean;
   mode: string;
   onClose(): void;
-  onPicked(dataUrl: string, name: string): void;
+  onPicked(dataUrl: string, name: string, copied?: boolean): void;
   onSample(): void;
   onError(message: string): void;
   onText(result: TextGrabResult): void;
@@ -85,10 +85,8 @@ export default function CaptureModal({ open, mode, onClose, onPicked, onSample, 
       // Auto-save to library, and open it under the same file name.
       const ts = new Date().toISOString().slice(0, 19).replace(/:/g, "-");
       const fileName = `Snapshot ${source.kind === "screen" ? "Fullscreen" : "Window"} ${ts}.png`;
-      if (window.snapshot.librarySave) {
-        await window.snapshot.librarySave({ dataUrl: grabbed.thumbnail, name: fileName });
-      }
-      onPicked(grabbed.thumbnail, fileName);
+      const saved = window.snapshot.librarySave ? await window.snapshot.librarySave({ dataUrl: grabbed.thumbnail, name: fileName }) : null;
+      onPicked(grabbed.thumbnail, fileName, !!saved?.copied);
     } catch (err) {
       setNote(`Capture failed: ${String(err)}`);
     } finally {
@@ -107,8 +105,8 @@ export default function CaptureModal({ open, mode, onClose, onPicked, onSample, 
       if (result.ok && result.dataUrl) {
         const ts = new Date().toISOString().slice(0, 19).replace(/:/g, "-");
         const fileName = `Snapshot Region ${ts}.png`;
-        await window.snapshot.librarySave({ dataUrl: result.dataUrl, name: fileName });
-        onPicked(result.dataUrl, fileName);
+        const saved = await window.snapshot.librarySave({ dataUrl: result.dataUrl, name: fileName });
+        onPicked(result.dataUrl, fileName, !!saved?.copied);
         return;
       }
       if (result.error === "permission") {
@@ -140,8 +138,8 @@ export default function CaptureModal({ open, mode, onClose, onPicked, onSample, 
       if (result.ok && result.dataUrl) {
         const ts = new Date().toISOString().slice(0, 19).replace(/:/g, "-");
         const fileName = `Snapshot Scrolling ${ts}.png`;
-        await window.snapshot.librarySave({ dataUrl: result.dataUrl, name: fileName });
-        onPicked(result.dataUrl, fileName);
+        const saved = await window.snapshot.librarySave({ dataUrl: result.dataUrl, name: fileName });
+        onPicked(result.dataUrl, fileName, !!saved?.copied);
         return;
       }
       if (result.error === "permission") {

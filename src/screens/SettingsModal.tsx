@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Icon } from "../components/Icons";
 import type { ShortcutState } from "../lib/types";
 import LibraryLocation from "./LibraryLocation";
+import CopySetting from "./CopySetting";
 
 interface Props {
   open: boolean;
@@ -106,6 +107,7 @@ export default function SettingsModal({ open, onClose }: Props) {
 
         <div className="modal-body">
           <LibraryLocation />
+          <CopySetting />
           <div className="section-label">Capture shortcuts</div>
           {!api && <div className="note">Shortcuts are available in the desktop app.</div>}
           {state && (

@@ -101,13 +101,15 @@ export interface SnapshotBridge {
   reveal(target: string): Promise<{ revealed: boolean }>;
   appInfo(): Promise<{ platform: string; arch: string; version: string }>;
   libraryDir(): Promise<{ dir: string }>;
-  libraryList(): Promise<Array<{ name: string; path: string; mtime: number; size: number }>>;
-  librarySave(p: { dataUrl: string; name?: string }): Promise<{ saved: boolean; filePath?: string; error?: string }>;
+  libraryList(): Promise<Array<{ name: string; path: string; mtime: number; size: number }> | { error: string; dir: string }>;
+  librarySave(p: { dataUrl: string; name?: string }): Promise<{ saved: boolean; filePath?: string; error?: string; copied?: boolean }>;
+  getCopyAfterCapture?(): Promise<boolean>;
+  setCopyAfterCapture?(on: boolean): Promise<boolean>;
   libraryOpenFolder(): Promise<{ opened: boolean; dir?: string }>;
   libraryLocation?(): Promise<LibraryLocation>;
   libraryChooseFolder?(): Promise<string | null>;
   librarySetLocation?(p: { dir: string | null; move: boolean }): Promise<{ ok: boolean; error?: string; moved?: number; failed?: number; location: LibraryLocation }>;
-  onCaptureResult?(cb: (r: { dataUrl: string; name: string }) => void): () => void;
+  onCaptureResult?(cb: (r: { dataUrl: string; name: string; copied?: boolean }) => void): () => void;
   windowControls: {
     minimize(): void;
     toggleMaximize(): void;

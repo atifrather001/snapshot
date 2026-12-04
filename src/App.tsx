@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Home from "./screens/Home";
 import Library from "./screens/Library";
+import type { LibraryView, NavTarget } from "./components/NavRail";
 import EditorScreen from "./editor/EditorScreen";
 import CaptureModal from "./screens/CaptureModal";
 import SettingsModal from "./screens/SettingsModal";
@@ -30,6 +31,11 @@ type Screen = "home" | "library" | "editor";
 export default function App() {
   const [platform] = useState(detectPlatform);
   const [screen, setScreen] = useState<Screen>("home");
+  const [libraryView, setLibraryView] = useState<LibraryView>("library");
+  const navigate = useCallback((to: NavTarget) => {
+    if (to === "home") setScreen("home");
+    else { setLibraryView(to); setScreen("library"); }
+  }, []);
   const [doc, setDoc] = useState<EditorDoc | null>(null);
   const [captureOpen, setCaptureOpen] = useState(false);
   const [captureMode, setCaptureMode] = useState("all-in-one");
@@ -134,13 +140,16 @@ export default function App() {
           onNewCapture={() => { setCaptureMode("choose"); setCaptureOpen(true); }}
           onCapture={(mode) => { setCaptureMode(mode); setCaptureOpen(true); }}
           onOpenSettings={() => setSettingsOpen(true)}
+          view={libraryView}
+          onNavigate={navigate}
         />
       ) : (
         <Home
           platform={platform}
           thumbnail={null}
           onCapture={(mode) => { setCaptureMode(mode); setCaptureOpen(true); }}
-          onOpenLibrary={() => setScreen("library")}
+          onOpenLibrary={() => navigate("library")}
+          onNavigate={navigate}
           onOpenEditor={() => { void loadSample(); }}
           onSample={() => { void loadSample(); }}
           onOpenSettings={() => setSettingsOpen(true)}

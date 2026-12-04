@@ -1166,3 +1166,30 @@ img.brand-mark { background: none; object-fit: cover; box-shadow: 0 4px 12px rgb
 .editor-toolbar .tb { white-space: nowrap; }
 @media (max-width: 1180px) { .editor-toolbar .tb .tb-text { display: none; } .editor-toolbar .tb-save .tb-text { display: inline; } }
 .editor-toolbar .tb svg { flex: 0 0 auto; }
+/* Library views: heading, favorites star, collections */
+.view-head { display: flex; align-items: center; gap: 10px; margin: 0 0 18px; }
+.view-head h2 { font-size: 20px; font-weight: 700; color: var(--ink); margin: 0; }
+.view-head p { font-size: 12.5px; color: var(--muted); margin: 2px 0 0; }
+.view-back svg { transform: rotate(90deg); }
+.capture-thumb { position: relative; }
+.fav-btn { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; color: var(--muted); cursor: pointer; }
+.capture-thumb .fav-btn { position: absolute; top: 8px; right: 8px; z-index: 2; background: rgba(255,255,255,.92); box-shadow: 0 1px 3px rgba(0,0,0,.2); opacity: 0; transition: opacity .15s; }
+.capture-card:hover .fav-btn, .capture-thumb .fav-btn.on, .fav-btn:focus-visible { opacity: 1; }
+.fav-btn:hover { color: var(--ink); }
+.fav-btn.on { color: #E0A400; }
+.fav-btn.on svg { fill: currentColor; }
+.collection-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 18px; }
+.collection-card { text-align: left; border: 1px solid var(--border); border-radius: 12px; background: #fff; padding: 0; overflow: hidden; cursor: pointer; transition: transform .15s, box-shadow .15s; }
+.collection-card:hover { transform: translateY(-2px); box-shadow: var(--shadow-md); border-color: var(--blue-soft); }
+.collection-stack { position: relative; height: 140px; background: #F3F5F0; }
+.collection-stack img { position: absolute; width: 70%; height: 72%; object-fit: cover; border-radius: 6px; border: 2px solid #fff; box-shadow: 0 2px 8px rgba(0,0,0,.18);
+  left: calc(10% + var(--i) * 8%); top: calc(10% + var(--i) * 6%); }
+.empty-state.small { padding-top: 60px; }
+/* Both rails: icon over label, same width, so five items never overlap. */
+.library-rail { width: 84px; flex: 0 0 84px; gap: 4px; }
+.home-rail .nav-btn, .library-rail .nav-btn {
+  width: 68px; height: auto; padding: 9px 4px 7px; position: relative;
+  display: flex; flex-direction: column; align-items: center; gap: 5px;
+  font-size: 9.5px; font-weight: 600; letter-spacing: .01em;
+}
+.home-rail .nav-btn.active::before, .library-rail .nav-btn.active::before { left: -8px; }

@@ -9,10 +9,10 @@ const DIRECT = [
   { id: "text", label: "Grab Text", icon: Icon.grabText, title: "Copy the text in an area" },
 ];
 
-export default function CaptureBar({ onCapture, className = "" }: { onCapture(mode: string): void; className?: string }) {
+export default function CaptureBar({ onCapture, className = "", modes }: { onCapture(mode: string): void; className?: string; modes?: string[] }) {
   return (
     <div className={`capture-switch ${className}`} role="toolbar" aria-label="Capture">
-      {DIRECT.map((m) => (
+      {DIRECT.filter((m) => !modes || modes.includes(m.id)).map((m) => (
         <button key={m.id} onClick={() => onCapture(m.id)} title={m.title}>
           <m.icon size={16} /><span>{m.label}</span>
         </button>

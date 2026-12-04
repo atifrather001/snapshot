@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type ReactElement } from "react";
+import CaptureBar from "../components/CaptureBar";
 import { Icon } from "../components/Icons";
 import WindowChrome from "../components/WindowChrome";
 import { brand } from "../theme/tokens";
@@ -21,12 +22,13 @@ interface Props {
   platform: string;
   onExit(): void;
   onNewCapture(): void;
+  onCapture?(mode: string): void;
   onToast(message: string): void;
   onOpenSettings(): void;
   onGrabText?(dataUrl: string): void;
 }
 
-export default function EditorScreen({ doc, platform, onExit, onNewCapture, onToast, onOpenSettings, onGrabText }: Props) {
+export default function EditorScreen({ doc, platform, onExit, onNewCapture, onCapture, onToast, onOpenSettings, onGrabText }: Props) {
   const [state, dispatch] = useReducer(reducer, doc, initialState);
   const [defaults, setDefaults] = useState<Partial<SceneObject>>({
     color: brand.blue,
@@ -298,9 +300,15 @@ export default function EditorScreen({ doc, platform, onExit, onNewCapture, onTo
           <Icon.chevron size={18} /><span>Library</span>
         </button>
         <div className="tb-divider" />
-        <button className="allinone" onClick={onNewCapture} title="New All-in-One capture">
-          <Icon.allInOne size={18} /><span>All-in-One</span><Icon.chevron size={14} />
-        </button>
+        {onCapture ? (
+          // The editor already has its own Grab Text (reads this image), so
+          // the bar here only starts new image captures.
+          <CaptureBar onCapture={onCapture} className="in-editor" modes={["region", "all-in-one", "scrolling"]} />
+        ) : (
+          <button className="allinone" onClick={onNewCapture} title="New All-in-One capture">
+            <Icon.allInOne size={18} /><span>All-in-One</span><Icon.chevron size={14} />
+          </button>
+        )}
 
         <div className="tb-group">
           <button className="tb" disabled={!state.past.length} onClick={() => dispatch({ type: "undo" })} title={`Undo (${mod}Z)`}><Icon.undo size={18} /></button>

@@ -1156,3 +1156,11 @@ img.brand-mark { background: none; object-fit: cover; box-shadow: 0 4px 12px rgb
 .libloc > p.shortcut-ok, .libloc > p.shortcut-warn { margin: 8px 2px 0; }
 
 .empty-actions { display: flex; gap: 10px; justify-content: center; }
+.capture-switch.in-editor { flex: 0 0 auto; }
+.capture-switch.in-editor button { padding: 6px 11px; }
+@media (max-width: 1320px) {
+  .capture-switch.in-editor button span { display: none; }
+  .capture-switch.in-editor button { padding: 7px 10px; }
+}
+@media (max-width: 900px) { .capture-switch.in-editor { display: inline-flex; } }
+.editor-toolbar .tb { white-space: nowrap; }

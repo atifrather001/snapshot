@@ -104,6 +104,7 @@ export default function App() {
           platform={platform}
           onExit={() => { setDoc(null); setScreen("library"); }}
           onNewCapture={() => { setCaptureMode("choose"); setCaptureOpen(true); }}
+          onCapture={(mode) => { setCaptureMode(mode); setCaptureOpen(true); }}
           onToast={showToast}
           onOpenSettings={() => setSettingsOpen(true)}
           onGrabText={window.snapshot?.recognizeText ? (url) => { void grabTextFrom(url); } : undefined}

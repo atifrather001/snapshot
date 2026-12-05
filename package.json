@@ -1,7 +1,7 @@
 {
   "name": "nexasecure-snapshot",
   "private": true,
-  "version": "1.8.6",
+  "version": "1.8.7",
   "description": "Snapshot: screen capture and markup for macOS and Windows, by NexaSecure Cloud and AI.",
   "author": "NexaSecure Cloud and AI",
   "repository": {
@@ -37,7 +37,7 @@
     "@types/react-dom": "^19.1.7",
     "@types/three": "^0.180.0",
     "@vitejs/plugin-react": "^5.0.0",
-    "electron": "^38.0.0",
+    "electron": "^45.4.1",
     "electron-builder": "^26.0.12",
     "puppeteer-core": "^25.19.0",
     "typescript": "^5.9.2",
@@ -95,5 +95,10 @@
       "electron/bin/**",
       "electron/ocr/**"
     ]
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true,
+    "fsevents@2.3.3": true,
+    "electron-winstaller@5.4.0": true
   }
 }

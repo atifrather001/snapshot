@@ -341,7 +341,7 @@ export default function CanvasStage(props: Props) {
     if (!marquee) return;
     const url = await cropSelection(marquee);
     try {
-      if (window.snapshot) await window.snapshot.copyImage(url);
+      if (window.snapshot) { if (!(await window.snapshot.copyImage(url)).copied) throw new Error("copy failed"); }
       else await navigator.clipboard.write([new ClipboardItem({ "image/png": await (await fetch(url)).blob() })]);
       props.onToast("Selection copied to clipboard");
     } catch { props.onToast("Couldn't copy the selection"); }

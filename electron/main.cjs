@@ -1,5 +1,5 @@
 // Snapshot by NexaSecure Cloud and AI — Electron main process (macOS + Windows).
-const { app, BrowserWindow, ipcMain, desktopCapturer, dialog, clipboard, nativeImage, shell, screen, systemPreferences, Tray, Menu, globalShortcut } = require("electron");
+const { app, BrowserWindow, ipcMain, desktopCapturer, dialog, clipboard, ClipboardItem, nativeImage, shell, screen, systemPreferences, Tray, Menu, globalShortcut } = require("electron");
 const path = require("node:path");
 const fs = require("node:fs/promises");
 const os = require("node:os");
@@ -263,7 +263,7 @@ ipcMain.on("about:open", (_event, which) => {
     if (found) shell.openPath(found);
   }
 });
-ipcMain.on("about:copy", (_event, text) => clipboard.writeText(String(text || "")));
+ipcMain.on("about:copy", (_event, text) => { Promise.resolve(clipboard.writeText(String(text || ""))).catch(() => {}); });
 ipcMain.on("about:close", () => aboutWindow?.close());
 ipcMain.on("about:show", () => showAbout());
 
@@ -776,7 +776,7 @@ async function recognizeText(dataUrl) {
 
 ipcMain.handle("text:recognize", async (_event, dataUrl) => {
   const result = await recognizeText(dataUrl);
-  if (result.ok && result.text) clipboard.writeText(result.text);
+  if (result.ok && result.text) await clipboard.writeText(result.text);
   return result;
 });
 
@@ -785,7 +785,7 @@ async function grabText() {
   const region = await startRegionCapture({ hint: "Drag around the text you want to grab" });
   if (!region.ok || !region.dataUrl) return { ok: false, canceled: region.canceled, error: region.error };
   const result = await recognizeText(region.dataUrl);
-  if (result.ok && result.text) clipboard.writeText(result.text);
+  if (result.ok && result.text) await clipboard.writeText(result.text);
   return { ...result, image: region.dataUrl };
 }
 
@@ -813,10 +813,21 @@ ipcMain.handle("file:savePng", async (_event, { dataUrl, suggestedName }) => {
   return { saved: true, filePath };
 });
 
+// Electron 45 dropped clipboard.writeImage; images now go through the async
+// clipboard.write with a PNG ClipboardItem. Resolves true once it's on the
+// clipboard, false if the data URL holds no image.
+async function writeImageToClipboard(dataUrl) {
+  const image = nativeImage.createFromDataURL(String(dataUrl));
+  if (image.isEmpty()) return false;
+  const png = image.toPNG();
+  if (typeof clipboard.writeImage === "function") { clipboard.writeImage(image); return true; }
+  await clipboard.write([new ClipboardItem({ "image/png": new Blob([png], { type: "image/png" }) })]);
+  return true;
+}
+
 ipcMain.handle("clipboard:writeImage", async (_event, dataUrl) => {
-  const image = nativeImage.createFromDataURL(dataUrl);
-  clipboard.writeImage(image);
-  return { copied: true };
+  try { return { copied: await writeImageToClipboard(dataUrl) }; }
+  catch (err) { console.error("Snapshot: copy image failed", err); return { copied: false, error: String(err) }; }
 });
 
 ipcMain.handle("shell:reveal", async (_event, target) => {
@@ -1011,14 +1022,10 @@ function timestamp() { return new Date().toISOString().slice(0, 19).replace(/:/g
 // turn this off). Only captures come through here, not files opened from the
 // Library.
 const copyAfterCapture = () => loadSettings().copyAfterCapture !== false;
-function copyCapture(dataUrl) {
+async function copyCapture(dataUrl) {
   if (!copyAfterCapture()) return false;
-  try {
-    const image = nativeImage.createFromDataURL(String(dataUrl));
-    if (image.isEmpty()) return false;
-    clipboard.writeImage(image);
-    return true;
-  } catch { return false; }
+  try { return await writeImageToClipboard(dataUrl); }
+  catch (err) { console.error("Snapshot: copy after capture failed", err); return false; }
 }
 ipcMain.handle("settings:copyAfterCapture", () => copyAfterCapture());
 ipcMain.handle("settings:setCopyAfterCapture", async (_event, on) => { await saveSettings({ copyAfterCapture: !!on }); return copyAfterCapture(); });
@@ -1030,9 +1037,10 @@ async function saveToLibrary(dataUrl, name) {
     const filePath = path.join(dir, fileName);
     const base64 = String(dataUrl).replace(/^data:image\/\w+;base64,/, "");
     await fs.writeFile(filePath, Buffer.from(base64, "base64"));
-    return { saved: true, filePath, copied: copyCapture(dataUrl) };
+    return { saved: true, filePath, copied: await copyCapture(dataUrl) };
   } catch (err) {
-    return { saved: false, error: String(err) };
+    // Couldn't save (e.g. a cloud folder that's offline): still copy it.
+    return { saved: false, error: String(err), copied: await copyCapture(dataUrl) };
   }
 }
 

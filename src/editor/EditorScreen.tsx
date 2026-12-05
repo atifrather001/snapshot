@@ -143,8 +143,8 @@ export default function EditorScreen({ doc, platform, onExit, onNewCapture, onCa
   const copy = useCallback(async () => {
     const dataUrl = await renderComposite(state.doc);
     if (window.snapshot) {
-      await window.snapshot.copyImage(dataUrl);
-      toast("Copied to clipboard");
+      const r = await window.snapshot.copyImage(dataUrl).catch(() => ({ copied: false }));
+      toast(r.copied ? "Copied to clipboard" : "Couldn't copy to the clipboard");
     } else {
       try {
         const blob = await (await fetch(dataUrl)).blob();

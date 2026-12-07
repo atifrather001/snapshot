@@ -25,7 +25,6 @@ Get the installers from [Releases](../../releases):
 | `Snapshot-Setup-<version>-x64.exe` | Windows 10/11 installer |
 | `Snapshot-Portable-<version>-x64.exe` | Windows, no install needed |
 | `Snapshot-<version>-arm64.dmg` | Mac with Apple silicon |
-| `Snapshot-<version>-x64.dmg` | Mac with an Intel chip |
 
 * **Windows**: the installer isn't code-signed yet, so SmartScreen shows "Windows protected your PC".
   Click **More info**, then **Run anyway**.
@@ -82,7 +81,7 @@ Builds go to `release/unpacked.noindex/` (Spotlight skips it); the installers ar
 ```bash
 npm install
 npm run desktop    # build and launch the app
-npm run dist:mac   # release/Snapshot-<version>-{arm64,x64}.dmg + .zip
+npm run dist:mac   # release/Snapshot-<version>-arm64.dmg + .zip (Apple silicon only)
 npm run dist:win   # release/Snapshot-Setup-<version>-x64.exe + Portable .exe
 npm run dist:all   # both (Windows installers cross-build on a Mac)
 ```
